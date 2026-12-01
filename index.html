@@ -1612,7 +1612,7 @@
             } else if (profit > 0) {
                 box.classList.add('bg-blue-50/90', 'border-blue-200');
                 iconWrap.classList.add('bg-blue-600', 'text-white');
-                statusText.textContent = 'Untung (Profit Positif)';
+                statusText.textContent = 'PROFIT';
                 statusText.className = 'text-[11px] font-bold text-blue-700';
                 amountText.classList.add('text-blue-700');
             } else if (profit < 0) {
@@ -1959,9 +1959,9 @@
 
         document.getElementById('confirm-delete-btn').addEventListener('click', () => {
             if (!pendingDeleteId || isPublicCatalogMode) return;
-            const deletedId = pendingDeleteId;
+            const deletedId = String(pendingDeleteId);
             if (pendingDeleteType === 'product') {
-                products = products.filter(p => p.id !== deletedId);
+                products = products.filter(p => String(p.id) !== deletedId);
                 saveProducts();
                 if (window.CloudDB) window.CloudDB.deleteProduct(deletedId);
                 closeDeleteModal();
@@ -1970,7 +1970,7 @@
                 return;
             }
             if (pendingDeleteType === 'schedule') {
-                schedules = schedules.filter(s => s.id !== deletedId);
+                schedules = schedules.filter(s => String(s.id) !== deletedId);
                 saveSchedules();
                 if (window.CloudDB) window.CloudDB.deleteSchedule(deletedId);
                 closeDeleteModal();
@@ -1978,10 +1978,10 @@
                 showToast('Jadwal teknisi berhasil dihapus.', 'info');
                 return;
             }
-            orders = orders.filter(o => o.id !== deletedId);
+            orders = orders.filter(o => String(o.id) !== deletedId);
             saveOrders();
             if (window.CloudDB) window.CloudDB.deleteOrder(deletedId);
-            if (document.getElementById('edit-order-id').value === deletedId) {
+            if (String(document.getElementById('edit-order-id').value) === deletedId) {
                 resetFormToCreate();
             }
             closeDeleteModal();
@@ -2274,8 +2274,8 @@
                                 <button type="button" onclick="startEditOrder('${order.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition" title="Edit Order">
                                     <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                                 </button>
-                                <button type="button" onclick="promptDeleteOrder('${order.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Hapus Order">
-                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                <button type="button" onclick="promptDeleteOrder('${order.id}')" class="relative z-10 p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Hapus Order">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5 pointer-events-none"></i>
                                 </button>
                             </div>
                         </div>
