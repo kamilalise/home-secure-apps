@@ -8,6 +8,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="HOME SECURE">
     <meta name="mobile-web-app-capable" content="yes">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='50%25' stop-color='%232563eb'/%3E%3Cstop offset='100%25' stop-color='%231e3a8a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Cpath d='M256 96L112 160v112c0 98 61.4 189.6 144 216 82.6-26.4 144-118 144-216V160L256 96zm-24 252l-68-68 28-28 40 40 92-92 28 28-120 120z' fill='%23ffffff'/%3E%3C/svg%3E">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%231e3a8a'/%3E%3Cpath d='M256 96L112 160v112c0 98 61.4 189.6 144 216 82.6-26.4 144-118 144-216V160L256 96zm-24 252l-68-68 28-28 40 40 92-92 28 28-120 120z' fill='%23ffffff'/%3E%3C/svg%3E">
+    <link id="pwa-manifest-link" rel="manifest" href="">
     <title>HOME SECURE - Aplikasi Penjualan</title>
 
     <!-- Google Fonts: Plus Jakarta Sans & Inter -->
@@ -213,6 +216,10 @@
 
             <!-- Tombol Backup/Restore & Export CSV -->
             <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="btn-install-pwa" onclick="triggerInstallPWA()" class="hidden items-center gap-1 bg-amber-400 hover:bg-amber-300 active:scale-95 text-blue-950 text-[11px] font-black px-2.5 py-2 rounded-xl transition shadow-sm" title="Install Aplikasi ke Layar Utama">
+                    <i data-lucide="smartphone" class="w-3.5 h-3.5 stroke-[2.5]"></i>
+                    <span>Install</span>
+                </button>
                 <button type="button" onclick="openBackupModal()" class="p-2 rounded-xl bg-blue-950/70 hover:bg-blue-900 border border-blue-400/25 text-sky-300 transition" title="Backup & Restore Database">
                     <i data-lucide="database" class="w-4 h-4"></i>
                 </button>
@@ -3047,22 +3054,110 @@
         }
 
         // ==================== INISIALISASI APLIKASI ====================
-        window.addEventListener('DOMContentLoaded', async () => {
+        let deferredInstallPrompt = null;
+
+        // Tangkap event install PWA dari Google Chrome
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const installBtn = document.getElementById('btn-install-pwa');
+            if (installBtn) {
+                installBtn.classList.remove('hidden');
+                installBtn.classList.add('flex');
+                lucide.createIcons();
+            }
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            const installBtn = document.getElementById('btn-install-pwa');
+            if (installBtn) {
+                installBtn.classList.add('hidden');
+                installBtn.classList.remove('flex');
+            }
+            showToast('Aplikasi HOME SECURE berhasil di-install ke perangkat!', 'success');
+        });
+
+        async function triggerInstallPWA() {
+            if (!deferredInstallPrompt) {
+                showToast('Buka menu titik tiga (⋮) di pojok kanan atas Chrome lalu pilih "Install app / Tambahkan ke layar utama".', 'info');
+                return;
+            }
+            deferredInstallPrompt.prompt();
+            const { outcome } = await deferredInstallPrompt.userChoice;
+            if (outcome === 'accepted') {
+                deferredInstallPrompt = null;
+            }
+        }
+
+        function setupPWA() {
             try {
+                // Buat ikon PNG 192x192 & 512x512 via Canvas agar 100% lolos validasi install Chrome
+                const createPngIcon = (size) => {
+                    const c = document.createElement('canvas');
+                    c.width = size;
+                    c.height = size;
+                    const ctx = c.getContext('2d');
+                    const grad = ctx.createLinearGradient(0, 0, size, size);
+                    grad.addColorStop(0, '#38bdf8');
+                    grad.addColorStop(0.5, '#2563eb');
+                    grad.addColorStop(1, '#1e3a8a');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.roundRect(0, 0, size, size, size * 0.22);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = `900 ${Math.round(size * 0.36)}px sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('HS', size / 2, size * 0.52);
+                    return c.toDataURL('image/png');
+                };
+
+                const icon192 = createPngIcon(192);
+                const icon512 = createPngIcon(512);
+
                 const manifestData = {
                     name: 'HOME SECURE - Aplikasi Penjualan',
                     short_name: 'HOME SECURE',
-                    start_url: '.',
+                    description: 'Aplikasi Manajemen Penjualan, Jadwal Teknisi & Katalog HOME SECURE',
+                    start_url: window.location.href,
+                    scope: window.location.origin + '/',
                     display: 'standalone',
+                    orientation: 'portrait',
                     background_color: '#f8fafc',
-                    theme_color: '#1e3a8a'
+                    theme_color: '#1e3a8a',
+                    icons: [
+                        { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+                        { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                    ]
                 };
-                const manifestBlob = new Blob([JSON.stringify(manifestData)], { type: 'application/manifest+json' });
-                const manifestLink = document.createElement('link');
-                manifestLink.rel = 'manifest';
-                manifestLink.href = URL.createObjectURL(manifestBlob);
-                document.head.appendChild(manifestLink);
-            } catch (e) {}
+
+                const manifestEncoded = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifestData));
+                const manifestLink = document.getElementById('pwa-manifest-link');
+                if (manifestLink) {
+                    manifestLink.setAttribute('href', manifestEncoded);
+                }
+
+                // Daftarkan Service Worker inline agar memenuhi syarat instalasi Chrome
+                if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+                    const swCode = `
+                        self.addEventListener('install', (event) => { self.skipWaiting(); });
+                        self.addEventListener('activate', (event) => { event.waitUntil(self.clients.claim()); });
+                        self.addEventListener('fetch', (event) => { event.respondWith(fetch(event.request).catch(() => new Response('Offline'))); });
+                    `;
+                    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                    const swUrl = URL.createObjectURL(swBlob);
+                    navigator.serviceWorker.register(swUrl).catch(() => {});
+                }
+            } catch (e) {
+                console.warn('PWA init warning:', e);
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            setupPWA();
 
             // Cek apakah URL dibuka dalam mode publik khusus customer (?mode=katalog)
             const urlParams = new URLSearchParams(window.location.search);
