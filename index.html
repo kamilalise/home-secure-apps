@@ -1221,7 +1221,8 @@
                 kategori: 'SMART LOCK',
                 harga: 1850000,
                 deskripsi: 'Smart door lock 6-in-1 (Fingerprint, PIN, Kartu RFID, Kunci Manual, Aplikasi HP & Face Unlock). Cocok untuk pintu kayu & baja.',
-                foto: 'https://placehold.co/400x300/1e3a8a/ffffff?text=SMART+LOCK+X5'
+                foto: 'https://placehold.co/400x300/1e3a8a/ffffff?text=SMART+LOCK+X5',
+                active: true
             },
             {
                 id: 'PRD-2',
@@ -1229,7 +1230,8 @@
                 kategori: 'ACCESS DOOR',
                 harga: 1250000,
                 deskripsi: 'Paket lengkap Access Control pintu kaca/kayu kantor (Reader RFID + Magnetic Lock 280kg + Exit Button + Power Supply).',
-                foto: 'https://placehold.co/400x300/0284c7/ffffff?text=ACCESS+DOOR'
+                foto: 'https://placehold.co/400x300/0284c7/ffffff?text=ACCESS+DOOR',
+                active: true
             }
         ];
 
@@ -1252,8 +1254,9 @@
         // ==================== MODE PUBLIK CUSTOMER (?mode=katalog) ====================
         function encodeCatalogPayload(prodList) {
             try {
-                // Simpan informasi penting produk (hindari base64 panjang agar URL tetap ringkas & aman dibuka di WA)
-                const compact = prodList.map(p => ({
+                // Hanya sertakan produk yang berstatus ON (active !== false) ke dalam link katalog customer
+                const activeProducts = prodList.filter(p => p.active !== false);
+                const compact = activeProducts.map(p => ({
                     n: p.nama,
                     k: p.kategori,
                     h: p.harga,
@@ -1278,7 +1281,8 @@
                     kategori: item.k || 'SMART LOCK',
                     harga: Number(item.h) || 0,
                     deskripsi: item.d || '',
-                    foto: item.f || `https://placehold.co/400x400/1e3a8a/ffffff?text=${encodeURIComponent(item.k || 'PRODUK')}`
+                    foto: item.f || `https://placehold.co/400x400/1e3a8a/ffffff?text=${encodeURIComponent(item.k || 'PRODUK')}`,
+                    active: true
                 }));
             } catch (e) {
                 return null;
@@ -2692,7 +2696,8 @@
                     kategori,
                     harga,
                     deskripsi,
-                    foto
+                    foto,
+                    active: true
                 };
                 products.unshift(newProd);
                 if (window.CloudDB) window.CloudDB.saveProduct(newProd);
@@ -2702,6 +2707,23 @@
             saveProducts();
             closeProductModal();
             renderProductsList();
+        }
+
+        function toggleProductVisibility(id) {
+            if (isPublicCatalogMode) return;
+            const idx = products.findIndex(p => p.id === id);
+            if (idx === -1) return;
+            const currentState = products[idx].active !== false;
+            products[idx].active = !currentState;
+            saveProducts();
+            if (window.CloudDB) window.CloudDB.saveProduct(products[idx]);
+            renderProductsList();
+            showToast(
+                products[idx].active
+                    ? `"${products[idx].nama}" diaktifkan (Tampil di Katalog)`
+                    : `"${products[idx].nama}" dinonaktifkan (Disembunyikan dari Katalog)`,
+                products[idx].active ? 'success' : 'info'
+            );
         }
 
         function startEditProduct(id) {
@@ -2729,26 +2751,6 @@
             lucide.createIcons();
         }
 
-        function shareProductToWA(id) {
-            const prod = products.find(p => p.id === id);
-            if (!prod) return;
-
-            const pesan = [
-                `Halo *HOME SECURE*, saya tertarik untuk memesan produk berikut:`,
-                ``,
-                `*Produk:* ${prod.nama}`,
-                `*Kategori:* ${prod.kategori}`,
-                `*Harga:* ${formatRupiahWA(prod.harga)}`,
-                `*Spesifikasi:* ${prod.deskripsi}`,
-                ``,
-                `Mohon info ketersediaan stok & jadwal pemasangannya.`
-            ].join('\n');
-
-            const waUrl = `https://wa.me/?text=${encodeURIComponent(pesan)}`;
-            window.open(waUrl, '_blank', 'noopener,noreferrer');
-            showToast(`Membuka WhatsApp untuk produk ${prod.nama}...`, 'success');
-        }
-
         function renderProductsList() {
             if (isPublicCatalogMode) return;
             renderProductCategoryControls();
@@ -2770,8 +2772,8 @@
             if (filtered.length === 0) {
                 container.innerHTML = `
                     <div class="bg-white rounded-2xl p-8 text-center border border-slate-200/80">
-                        <p class="text-xs font-bold text-slate-700">Belum ada produk ditemukan</p>
-                        <p class="text-[11px] text-slate-400 mt-1">Ketuk tombol "+ Tambah" untuk menambahkan produk baru.</p>
+                        <p class="text-xs font-bold text-slate-700">Belum ada produk di kategori ini</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Ketuk tombol "+ Tambah" di kanan atas untuk menambahkan produk baru.</p>
                     </div>
                 `;
                 return;
@@ -2779,31 +2781,43 @@
 
             container.innerHTML = filtered.map(prod => {
                 const fallbackImg = `https://placehold.co/300x300/1e3a8a/ffffff?text=${encodeURIComponent(prod.kategori)}`;
+                const isActive = prod.active !== false;
                 return `
-                    <div class="bg-white rounded-2xl p-3 border border-slate-200/90 shadow-2xs flex gap-3 fade-slide-up">
-                        <div class="w-20 h-20 rounded-xl bg-slate-100 border border-slate-200/80 overflow-hidden shrink-0">
-                            <img src="${prod.foto || fallbackImg}" onerror="this.onerror=null;this.src='${fallbackImg}';" alt="${prod.nama}" class="w-full h-full object-cover">
+                    <div class="bg-white rounded-2xl p-3 border ${isActive ? 'border-slate-200/90' : 'border-slate-200/70 bg-slate-50/70'} shadow-2xs flex gap-3 fade-slide-up transition">
+                        <div class="relative w-24 h-24 rounded-xl bg-slate-100 border border-slate-200/80 overflow-hidden shrink-0">
+                            <img src="${prod.foto || fallbackImg}" onerror="this.onerror=null;this.src='${fallbackImg}';" alt="${prod.nama}" class="w-full h-full object-cover ${isActive ? '' : 'grayscale opacity-60'} transition">
+                            ${!isActive ? '<span class="absolute inset-x-0 bottom-0 bg-slate-900/80 text-white text-[8px] font-extrabold text-center py-0.5 uppercase tracking-wider">Disembunyikan</span>' : ''}
                         </div>
                         <div class="flex-1 min-w-0 flex flex-col justify-between">
                             <div>
-                                <div class="flex items-center justify-between gap-1.5">
-                                    <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">${prod.kategori}</span>
+                                <div class="flex items-start justify-between gap-1.5">
+                                    <span class="inline-block text-[9px] font-extrabold px-2 py-0.5 rounded-md ${isActive ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-slate-200/80 text-slate-500 border border-slate-300'} uppercase tracking-wider">
+                                        ${prod.kategori}
+                                    </span>
                                     <div class="flex items-center gap-0.5 shrink-0">
-                                        <button type="button" onclick="shareProductToWA('${prod.id}')" class="p-1 rounded-lg text-[#25D366] hover:bg-[#25D366]/10 transition" title="Share Produk ke WA">
-                                            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                                        <button type="button" onclick="shareProductToWA('${prod.id}')" class="p-1.5 rounded-lg text-[#25D366] bg-[#25D366]/10 hover:bg-[#25D366] hover:text-white transition" title="Share Produk ke WA">
+                                            <i data-lucide="send" class="w-3 h-3"></i>
                                         </button>
-                                        <button type="button" onclick="startEditProduct('${prod.id}')" class="p-1 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition" title="Edit Produk">
-                                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                        <button type="button" onclick="startEditProduct('${prod.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition" title="Edit Produk">
+                                            <i data-lucide="pencil" class="w-3 h-3"></i>
                                         </button>
-                                        <button type="button" onclick="promptDeleteProduct('${prod.id}')" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Hapus Produk">
-                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                        <button type="button" onclick="promptDeleteProduct('${prod.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Hapus Produk">
+                                            <i data-lucide="trash-2" class="w-3 h-3"></i>
                                         </button>
                                     </div>
                                 </div>
-                                <h4 class="text-xs font-extrabold text-slate-900 mt-1 truncate">${prod.nama}</h4>
+                                <h4 class="text-xs sm:text-sm font-extrabold ${isActive ? 'text-slate-900' : 'text-slate-500'} truncate mt-1">${prod.nama}</h4>
                                 <p class="text-[11px] text-slate-500 line-clamp-2 mt-0.5 leading-snug">${prod.deskripsi}</p>
                             </div>
-                            <span class="text-xs sm:text-sm font-extrabold text-blue-600 tabular-nums mt-1.5 block">${formatRupiah(prod.harga)}</span>
+                            <div class="pt-2 mt-1.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                                <span class="text-xs sm:text-sm font-extrabold ${isActive ? 'text-blue-600' : 'text-slate-400'} tabular-nums">${formatRupiah(prod.harga)}</span>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <span class="text-[10px] font-extrabold ${isActive ? 'text-blue-600' : 'text-slate-400'}">${isActive ? 'ON' : 'OFF'}</span>
+                                    <button type="button" role="switch" aria-checked="${isActive}" onclick="toggleProductVisibility('${prod.id}')" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isActive ? 'bg-blue-600' : 'bg-slate-300'}" title="${isActive ? 'Tampil di Katalog (Klik untuk OFF)' : 'Tersembunyi dari Katalog (Klik untuk ON)'}">
+                                        <span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition duration-200 ease-in-out ${isActive ? 'translate-x-4' : 'translate-x-0'}"></span>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 `;
@@ -2812,18 +2826,36 @@
             lucide.createIcons();
         }
 
-        // ==================== HALAMAN KATALOG TOKO ONLINE (GO TO CATALOG) ====================
+        function shareProductToWA(id) {
+            const prod = products.find(p => p.id === id);
+            if (!prod) return;
+
+            const pesan = [
+                `🔐 *Katalog Produk HOME SECURE*`,
+                `*Produk:* ${prod.nama}`,
+                `*Kategori:* ${prod.kategori}`,
+                `*Harga:* ${formatRupiahWA(prod.harga)}`,
+                ``,
+                `*Deskripsi:*`,
+                `${prod.deskripsi}`
+            ].join('\n');
+
+            const waUrl = `https://wa.me/?text=${encodeURIComponent(pesan)}`;
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+            showToast(`Membuka WhatsApp untuk produk ${prod.nama}...`, 'success');
+        }
+
+        // ==================== KATALOG TOKO ONLINE (GO TO CATALOG - MODEL SHOPEE) ====================
         function openOnlineCatalog() {
             activeCatalogCategoryFilter = 'Semua';
-            const searchInput = document.getElementById('catalog-search-input');
-            if (searchInput) searchInput.value = '';
-            document.getElementById('online-catalog-overlay').classList.remove('hidden');
+            const searchEl = document.getElementById('catalog-search-input');
+            if (searchEl) searchEl.value = '';
             renderOnlineCatalogGrid();
+            document.getElementById('online-catalog-overlay').classList.remove('hidden');
             lucide.createIcons();
         }
 
         function closeOnlineCatalog() {
-            // Jika dibuka melalui link publik customer (?mode=katalog), cegah kembali ke halaman management
             if (isPublicCatalogMode) return;
             document.getElementById('online-catalog-overlay').classList.add('hidden');
         }
@@ -2834,62 +2866,64 @@
         }
 
         function renderOnlineCatalogGrid() {
-            const chipsContainer = document.getElementById('catalog-category-chips');
-            const gridContainer = document.getElementById('online-catalog-grid');
-            const countLabel = document.getElementById('catalog-count-label');
-            if (!chipsContainer || !gridContainer) return;
+            const catBar = document.getElementById('catalog-category-chips');
+            if (catBar) {
+                const allCats = ['Semua', ...productCategories];
+                catBar.innerHTML = allCats.map(cat => {
+                    const isActive = activeCatalogCategoryFilter === cat;
+                    const cls = isActive
+                        ? 'px-3.5 py-2.5 text-xs font-extrabold text-blue-700 border-b-2 border-blue-600 whitespace-nowrap transition'
+                        : 'px-3.5 py-2.5 text-xs font-bold text-slate-500 hover:text-blue-600 border-b-2 border-transparent whitespace-nowrap transition';
+                    return `<button type="button" onclick="setCatalogCategoryFilter('${cat.replace(/'/g, "\\'")}')" class="${cls}">${cat}</button>`;
+                }).join('');
+            }
 
-            const allCats = ['Semua', ...productCategories];
-            chipsContainer.innerHTML = allCats.map(cat => {
-                const isActive = activeCatalogCategoryFilter === cat;
-                const cls = isActive
-                    ? 'px-3 py-2.5 text-xs font-extrabold text-blue-700 border-b-2 border-blue-600 whitespace-nowrap transition'
-                    : 'px-3 py-2.5 text-xs font-semibold text-slate-500 hover:text-slate-800 border-b-2 border-transparent whitespace-nowrap transition';
-                return `<button type="button" onclick="setCatalogCategoryFilter('${cat.replace(/'/g, "\\'")}')" class="${cls}">${cat}</button>`;
-            }).join('');
+            const gridEl = document.getElementById('online-catalog-grid');
+            if (!gridEl) return;
 
             const query = (document.getElementById('catalog-search-input')?.value || '').trim().toLowerCase();
             const filtered = products.filter(p => {
+                const isVisible = p.active !== false;
                 const matchCat = activeCatalogCategoryFilter === 'Semua' || p.kategori === activeCatalogCategoryFilter;
                 const matchQuery = !query ||
                     p.nama.toLowerCase().includes(query) ||
                     p.deskripsi.toLowerCase().includes(query) ||
                     p.kategori.toLowerCase().includes(query);
-                return matchCat && matchQuery;
+                return isVisible && matchCat && matchQuery;
             });
 
+            const countLabel = document.getElementById('catalog-count-label');
             if (countLabel) countLabel.textContent = `${filtered.length} produk`;
 
             if (filtered.length === 0) {
-                gridContainer.innerHTML = `
+                gridEl.innerHTML = `
                     <div class="col-span-2 bg-white rounded-xl p-8 text-center border border-slate-200/80">
-                        <p class="text-xs font-bold text-slate-700">Produk tidak ditemukan di katalog</p>
-                        <p class="text-[11px] text-slate-400 mt-1">Coba pilih kategori lain untuk melihat produk kami.</p>
+                        <p class="text-xs font-extrabold text-slate-700">Produk belum tersedia di kategori ini</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Silakan pilih kategori lain atau hubungi admin via WhatsApp.</p>
                     </div>
                 `;
+                lucide.createIcons();
                 return;
             }
 
-            gridContainer.innerHTML = filtered.map((prod, idx) => {
+            gridEl.innerHTML = filtered.map((prod, idx) => {
                 const fallbackImg = `https://placehold.co/400x400/1e3a8a/ffffff?text=${encodeURIComponent(prod.kategori)}`;
-                const soldDummy = ((idx + 1) * 14) + (prod.nama.length % 9);
-
+                const soldCount = 24 + ((idx * 17) % 85);
                 return `
-                    <div onclick="openCatalogDetail('${prod.id}')" class="cursor-pointer bg-white rounded-xl border border-slate-200/90 overflow-hidden shadow-2xs hover:shadow-md hover:border-blue-400 transition flex flex-col justify-between group">
+                    <div onclick="openCatalogDetail('${prod.id}')" class="cursor-pointer bg-white rounded-xl overflow-hidden border border-slate-200/80 hover:border-blue-400 shadow-2xs flex flex-col justify-between transition active:scale-[0.99] fade-slide-up">
                         <div>
                             <div class="relative aspect-square bg-slate-100 overflow-hidden">
-                                <img src="${prod.foto || fallbackImg}" onerror="this.onerror=null;this.src='${fallbackImg}';" alt="${prod.nama}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
-                                <span class="absolute top-0 left-0 bg-blue-700 text-white text-[9px] font-black px-2 py-0.5 rounded-br-lg shadow-2xs tracking-wide">
+                                <img src="${prod.foto || fallbackImg}" onerror="this.onerror=null;this.src='${fallbackImg}';" alt="${prod.nama}" class="w-full h-full object-cover">
+                                <span class="absolute top-1.5 left-1.5 bg-blue-700 text-white text-[8px] font-black px-1.5 py-0.5 rounded-xs uppercase tracking-tight shadow-2xs">
                                     Official
                                 </span>
-                                <span class="absolute bottom-1.5 right-1.5 text-[8px] font-extrabold px-1.5 py-0.5 rounded-xs bg-slate-900/75 text-white backdrop-blur-xs">
+                                <span class="absolute bottom-1.5 right-1.5 bg-slate-900/75 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-xs backdrop-blur-xs">
                                     ${prod.kategori}
                                 </span>
                             </div>
 
-                            <div class="p-2">
-                                <h4 class="text-[11px] font-bold text-slate-800 leading-snug line-clamp-2 min-h-[30px]">${prod.nama}</h4>
-
+                            <div class="p-2.5 pb-1.5">
+                                <h4 class="text-[11px] font-bold text-slate-800 line-clamp-2 leading-snug min-h-[30px]">${prod.nama}</h4>
                                 <div class="flex items-center gap-1 mt-1.5 flex-wrap">
                                     <span class="text-[8px] font-extrabold text-blue-700 bg-blue-50 border border-blue-200 px-1 py-0.2 rounded-xs">Garansi Resmi</span>
                                     <span class="text-[8px] font-extrabold text-sky-700 bg-sky-50 border border-sky-200 px-1 py-0.2 rounded-xs">Siap Pasang</span>
@@ -2897,18 +2931,15 @@
                             </div>
                         </div>
 
-                        <div class="px-2 pb-2 pt-1">
-                            <div class="flex items-baseline justify-between gap-1">
-                                <span class="text-xs sm:text-sm font-black text-blue-700 tabular-nums truncate">${formatRupiah(prod.harga)}</span>
-                            </div>
-                            <div class="flex items-center justify-between gap-1 mt-1 pt-1 border-t border-slate-100">
-                                <div class="flex items-center gap-1 text-[9px] text-slate-500">
-                                    <span class="flex items-center text-amber-500 font-bold">★ 4.9</span>
-                                    <span>|</span>
-                                    <span>${soldDummy} terjual</span>
-                                </div>
-                                <button type="button" onclick="event.stopPropagation(); shareProductToWA('${prod.id}')" class="w-6 h-6 rounded-md bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white flex items-center justify-center shrink-0 transition" title="Order via WhatsApp">
-                                    <i data-lucide="shopping-cart" class="w-3 h-3"></i>
+                        <div class="px-2.5 pb-2.5 pt-1">
+                            <p class="text-xs sm:text-sm font-extrabold text-blue-600 tabular-nums">${formatRupiah(prod.harga)}</p>
+                            <div class="flex items-center justify-between text-[9px] text-slate-500 mt-1">
+                                <span class="flex items-center gap-0.5 font-semibold">
+                                    <i data-lucide="star" class="w-2.5 h-2.5 fill-amber-400 text-amber-400"></i>
+                                    4.9 • ${soldCount} terjual
+                                </span>
+                                <button type="button" onclick="event.stopPropagation(); shareProductToWA('${prod.id}')" class="bg-blue-600 hover:bg-blue-700 text-white text-[9px] font-extrabold px-2 py-1 rounded-md transition">
+                                    Beli
                                 </button>
                             </div>
                         </div>
@@ -3209,12 +3240,6 @@
                         orders = cloudOrders;
                         saveOrders();
                         renderAll();
-                    }
-                    for (const s of schedules) {
-                        await window.CloudDB.saveSchedule(s);
-                    }
-                    for (const p of products) {
-                        await window.CloudDB.saveProduct(p);
                     }
                 });
             }
