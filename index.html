@@ -395,6 +395,20 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- Kartu 4: Khusus Pendapatan Jasa (Dari Jadwal Teknisi Berbayar) -->
+                    <div class="bg-gradient-to-r from-sky-50 to-blue-50/80 rounded-2xl p-3.5 border border-blue-200/90 shadow-2xs flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                                <i data-lucide="wrench" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <span class="text-[10px] font-extrabold text-blue-700 uppercase tracking-wider block">Pendapatan Jasa</span>
+                                <span id="rekap-monthly-jasa" class="text-base sm:text-lg font-extrabold text-slate-900 tabular-nums block truncate">Rp 0</span>
+                            </div>
+                        </div>
+                        <span id="rekap-monthly-jasa-count" class="text-[11px] font-bold text-blue-700 bg-white border border-blue-200 px-2.5 py-1 rounded-full shrink-0 tabular-nums">0 Jasa</span>
+                    </div>
                 </div>
 
                 <!-- Kartu Rincian Harian dalam Bulan Terpilih -->
@@ -698,7 +712,19 @@
                         <textarea id="sched-alamat" rows="2" required placeholder="Masukkan alamat lengkap lokasi pemasangan/service..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition resize-none"></textarea>
                     </div>
 
-                    <!-- Baris 4: Pilihan Agenda -->
+                    <!-- Baris 4: Kolom Berbayar (Nominal Pendapatan Jasa) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label for="sched-biaya" class="block text-xs font-bold text-slate-700">Berbayar (Rp)</label>
+                            <span class="text-[10px] font-semibold text-blue-600">Otomatis masuk Rekap Pendapatan Jasa</span>
+                        </div>
+                        <div class="relative">
+                            <span class="text-xs font-bold text-slate-400 absolute left-3 top-1/2 -translate-y-1/2">Rp</span>
+                            <input type="text" inputmode="numeric" id="sched-biaya" oninput="handleScheduleFeeInput(this)" placeholder="0 (Kosongkan jika gratis/garansi)" class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2.5 text-xs font-extrabold text-slate-800 tabular-nums focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition">
+                        </div>
+                    </div>
+
+                    <!-- Baris 5: Pilihan Agenda -->
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1.5">Agenda</label>
                         <div class="grid grid-cols-2 gap-2">
@@ -918,6 +944,7 @@
                         noWa: '081234567890',
                         alamat: 'Jl. Dago Pakar Permai No. 18, Bandung',
                         agenda: 'Pemasangan Smartlock',
+                        biaya: 250000,
                         status: 'Terjadwal'
                     },
                     {
@@ -928,6 +955,7 @@
                         noWa: '085712345678',
                         alamat: 'Ruko Paskal Hyper Square Blok B-12, Bandung',
                         agenda: 'Pemasangan Access Door Lock',
+                        biaya: 350000,
                         status: 'Selesai'
                     }
                 ];
@@ -1651,14 +1679,24 @@
             const totalOmzet = monthlyOrders.reduce((sum, o) => sum + (Number(o.hargaJual) || 0), 0);
             const totalProfit = monthlyOrders.reduce((sum, o) => sum + (Number(o.profit) || 0), 0);
 
+            // Hitung khusus Pendapatan Jasa dari jadwal teknisi berbayar di bulan & tahun terpilih
+            const monthlySchedules = schedules.filter(s => s.tanggal && s.tanggal.startsWith(yearMonthPrefix));
+            const paidSchedules = monthlySchedules.filter(s => (Number(s.biaya) || 0) > 0);
+            const totalPendapatanJasa = paidSchedules.reduce((sum, s) => sum + (Number(s.biaya) || 0), 0);
+
             document.getElementById('rekap-monthly-omzet').textContent = formatRupiah(totalOmzet);
             document.getElementById('rekap-monthly-count').textContent = `${monthlyOrders.length} Order`;
             const profitEl = document.getElementById('rekap-monthly-profit');
             profitEl.textContent = formatRupiah(totalProfit);
             profitEl.className = `text-sm font-extrabold tabular-nums block truncate ${totalProfit < 0 ? 'text-rose-600' : 'text-blue-600'}`;
 
+            const jasaEl = document.getElementById('rekap-monthly-jasa');
+            const jasaCountEl = document.getElementById('rekap-monthly-jasa-count');
+            if (jasaEl) jasaEl.textContent = formatRupiah(totalPendapatanJasa);
+            if (jasaCountEl) jasaCountEl.textContent = `${paidSchedules.length} Jasa`;
+
             const dailyListEl = document.getElementById('rekap-daily-list');
-            if (monthlyOrders.length === 0) {
+            if (monthlyOrders.length === 0 && paidSchedules.length === 0) {
                 dailyListEl.innerHTML = `
                     <div class="py-8 text-center">
                         <p class="text-xs font-bold text-slate-600">Belum ada transaksi di ${bulanFull[monthIndex]} ${selectedYear}</p>
@@ -1668,15 +1706,23 @@
                 return;
             }
 
-            // Kelompokkan transaksi per tanggal
+            // Kelompokkan transaksi order & pendapatan jasa per tanggal
             const groupedByDate = {};
             monthlyOrders.forEach(o => {
                 if (!groupedByDate[o.tanggal]) {
-                    groupedByDate[o.tanggal] = { tanggal: o.tanggal, count: 0, omzet: 0, profit: 0 };
+                    groupedByDate[o.tanggal] = { tanggal: o.tanggal, count: 0, omzet: 0, profit: 0, jasaCount: 0, jasaTotal: 0 };
                 }
                 groupedByDate[o.tanggal].count += 1;
                 groupedByDate[o.tanggal].omzet += Number(o.hargaJual) || 0;
                 groupedByDate[o.tanggal].profit += Number(o.profit) || 0;
+            });
+
+            paidSchedules.forEach(s => {
+                if (!groupedByDate[s.tanggal]) {
+                    groupedByDate[s.tanggal] = { tanggal: s.tanggal, count: 0, omzet: 0, profit: 0, jasaCount: 0, jasaTotal: 0 };
+                }
+                groupedByDate[s.tanggal].jasaCount += 1;
+                groupedByDate[s.tanggal].jasaTotal += Number(s.biaya) || 0;
             });
 
             const sortedDates = Object.values(groupedByDate).sort((a, b) => b.tanggal.localeCompare(a.tanggal));
@@ -1685,16 +1731,24 @@
                 const mIdx = parseInt(item.tanggal.slice(5, 7), 10) - 1;
                 const dateLabel = `${dayNum} ${bulanShort[mIdx]}`;
                 const profitColor = item.profit < 0 ? 'text-rose-600' : 'text-blue-600';
+                const subInfoParts = [];
+                if (item.count > 0) subInfoParts.push(`${item.count} order`);
+                if (item.jasaCount > 0) subInfoParts.push(`${item.jasaCount} jasa`);
 
                 return `
                     <div class="py-3 flex items-center justify-between gap-3">
                         <div>
                             <span class="text-xs sm:text-sm font-extrabold text-slate-900 block">${dateLabel}</span>
-                            <span class="text-[11px] font-medium text-slate-500">${item.count} order</span>
+                            <span class="text-[11px] font-medium text-slate-500">${subInfoParts.join(' • ')}</span>
                         </div>
-                        <div class="text-right">
-                            <span class="text-xs sm:text-sm font-extrabold text-slate-900 tabular-nums block">${formatRupiah(item.omzet)}</span>
-                            <span class="text-[11px] font-bold ${profitColor} tabular-nums block">Profit ${formatRupiah(item.profit)}</span>
+                        <div class="text-right space-y-0.5">
+                            ${item.count > 0 ? `
+                                <span class="text-xs sm:text-sm font-extrabold text-slate-900 tabular-nums block">${formatRupiah(item.omzet)}</span>
+                                <span class="text-[11px] font-bold ${profitColor} tabular-nums block">Profit ${formatRupiah(item.profit)}</span>
+                            ` : ''}
+                            ${item.jasaTotal > 0 ? `
+                                <span class="text-[11px] font-extrabold text-sky-700 bg-sky-50 border border-sky-200/80 px-2 py-0.5 rounded-md tabular-nums inline-block">Pendapatan Jasa ${formatRupiah(item.jasaTotal)}</span>
+                            ` : ''}
                         </div>
                     </div>
                 `;
@@ -1702,6 +1756,11 @@
         }
 
         // ==================== FITUR INPUT & REKAP JADWAL TEKNISI ====================
+        function handleScheduleFeeInput(inputEl) {
+            const rawVal = parseCurrencyString(inputEl.value);
+            inputEl.value = formatInputNumber(rawVal);
+        }
+
         function openScheduleModal() {
             document.getElementById('edit-sched-id').value = '';
             document.getElementById('sched-tanggal').value = getTodayISO();
@@ -1709,6 +1768,7 @@
             document.getElementById('sched-customer').value = '';
             document.getElementById('sched-wa').value = '';
             document.getElementById('sched-alamat').value = '';
+            document.getElementById('sched-biaya').value = '';
             const defaultAgenda = document.querySelector('input[name="sched-agenda"][value="Pemasangan Smartlock"]');
             if (defaultAgenda) defaultAgenda.checked = true;
 
@@ -1730,6 +1790,7 @@
             const customer = document.getElementById('sched-customer').value.trim();
             const noWa = document.getElementById('sched-wa').value.trim();
             const alamat = document.getElementById('sched-alamat').value.trim();
+            const biaya = parseCurrencyString(document.getElementById('sched-biaya').value);
             const agenda = document.querySelector('input[name="sched-agenda"]:checked')?.value || 'Pemasangan Smartlock';
 
             if (!customer || !noWa || !alamat) {
@@ -1740,7 +1801,7 @@
             if (editId) {
                 const idx = schedules.findIndex(s => s.id === editId);
                 if (idx !== -1) {
-                    schedules[idx] = { ...schedules[idx], tanggal, jam, customer, noWa, alamat, agenda };
+                    schedules[idx] = { ...schedules[idx], tanggal, jam, customer, noWa, alamat, biaya, agenda };
                     if (window.CloudDB) window.CloudDB.saveSchedule(schedules[idx]);
                     showToast(`Jadwal ${customer} berhasil diperbarui!`, 'success');
                 }
@@ -1752,17 +1813,24 @@
                     customer,
                     noWa,
                     alamat,
+                    biaya,
                     agenda,
                     status: 'Terjadwal'
                 };
                 schedules.unshift(newSched);
                 if (window.CloudDB) window.CloudDB.saveSchedule(newSched);
-                showToast(`Jadwal teknisi untuk ${customer} tersimpan!`, 'success');
+                showToast(biaya > 0 ? `Jadwal & Pendapatan Jasa ${formatRupiah(biaya)} tersimpan!` : `Jadwal teknisi untuk ${customer} tersimpan!`, 'success');
             }
 
             saveSchedules();
+            if (tanggal && tanggal.length >= 4) {
+                ensureYearOptionExists(tanggal.slice(0, 4));
+                document.getElementById('rekap-year-select').value = tanggal.slice(0, 4);
+                document.getElementById('rekap-month-select').value = tanggal.slice(5, 7);
+            }
             closeScheduleModal();
             renderSchedulesList();
+            renderRekapPage();
         }
 
         function startEditSchedule(id) {
@@ -1775,6 +1843,7 @@
             document.getElementById('sched-customer').value = sched.customer;
             document.getElementById('sched-wa').value = sched.noWa;
             document.getElementById('sched-alamat').value = sched.alamat;
+            document.getElementById('sched-biaya').value = formatInputNumber(Number(sched.biaya) || 0);
 
             const radio = document.querySelector(`input[name="sched-agenda"][value="${sched.agenda}"]`);
             if (radio) radio.checked = true;
@@ -1868,6 +1937,7 @@
 
             container.innerHTML = filtered.map(sched => {
                 const isDone = sched.status === 'Selesai';
+                const biayaJasa = Number(sched.biaya) || 0;
 
                 return `
                     <div class="w-full bg-white rounded-2xl p-3.5 border ${isDone ? 'border-blue-300 bg-blue-50/20' : 'border-slate-200/80'} shadow-2xs fade-slide-up">
@@ -1885,13 +1955,21 @@
                             </button>
                         </div>
 
-                        <!-- Baris 2: Nama Customer & No. WA -->
-                        <div class="mt-2">
-                            <h4 class="text-sm font-extrabold text-slate-900 leading-snug">${sched.customer}</h4>
-                            <p class="text-[11px] font-semibold text-slate-500 tabular-nums mt-0.5 flex items-center gap-1">
-                                <i data-lucide="phone" class="w-3 h-3 text-slate-400"></i>
-                                <span>${sched.noWa}</span>
-                            </p>
+                        <!-- Baris 2: Nama Customer, No. WA & Nominal Berbayar -->
+                        <div class="flex items-start justify-between gap-2 mt-2">
+                            <div class="min-w-0">
+                                <h4 class="text-sm font-extrabold text-slate-900 leading-snug truncate">${sched.customer}</h4>
+                                <p class="text-[11px] font-semibold text-slate-500 tabular-nums mt-0.5 flex items-center gap-1">
+                                    <i data-lucide="phone" class="w-3 h-3 text-slate-400"></i>
+                                    <span>${sched.noWa}</span>
+                                </p>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400 block">Berbayar</span>
+                                <span class="text-xs font-extrabold tabular-nums px-2 py-0.5 rounded-lg border inline-block ${biayaJasa > 0 ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-slate-100 text-slate-500 border-slate-200'}">
+                                    ${biayaJasa > 0 ? formatRupiah(biayaJasa) : 'Gratis'}
+                                </span>
+                            </div>
                         </div>
 
                         <!-- Baris 3: Alamat -->
@@ -1930,6 +2008,7 @@
         function shareScheduleToWA(id) {
             const sched = schedules.find(s => s.id === id);
             if (!sched) return;
+            const biayaJasa = Number(sched.biaya) || 0;
 
             const pesan = [
                 `🛠️ *Jadwal Teknisi HOME SECURE*`,
@@ -1938,6 +2017,7 @@
                 `*Customer:* ${sched.customer}`,
                 `*No. WA:* ${sched.noWa}`,
                 `*Agenda:* ${sched.agenda}`,
+                `*Berbayar:* ${biayaJasa > 0 ? formatRupiahWA(biayaJasa) : 'Gratis'}`,
                 `*Alamat:* ${sched.alamat}`,
                 `*Status:* ${sched.status}`
             ].join('\n');
