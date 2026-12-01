@@ -1,0 +1,2086 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1e3a8a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="HOME SECURE">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>HOME SECURE - Aplikasi Penjualan</title>
+
+    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Chart.js untuk Grafik Penjualan Tahunan -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+    <!-- Firebase SDK untuk Database Cloud Real-Time -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        window.CloudDB = {
+            enabled: false,
+            db: null,
+            userId: null,
+            appId: typeof __app_id !== 'undefined' ? __app_id : 'catatjual-pro-default',
+            init: async function(onDataSynced) {
+                try {
+                    if (typeof __firebase_config === 'undefined' || !__firebase_config) return false;
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    const auth = getAuth(app);
+                    this.db = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+
+                    onAuthStateChanged(auth, (user) => {
+                        if (!user) return;
+                        this.userId = user.uid;
+                        this.enabled = true;
+                        updateDbStatusBadge(true);
+
+                        const colRef = collection(this.db, 'artifacts', this.appId, 'users', this.userId, 'orders');
+                        onSnapshot(colRef, (snapshot) => {
+                            const cloudOrders = [];
+                            snapshot.forEach((docSnap) => {
+                                cloudOrders.push({ id: docSnap.id, ...docSnap.data() });
+                            });
+                            // Urutkan terbaru di atas
+                            cloudOrders.sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.id || '').localeCompare(a.id || ''));
+                            onDataSynced(cloudOrders);
+                        }, (err) => {
+                            console.error("Sync error:", err);
+                        });
+
+                        const schedColRef = collection(this.db, 'artifacts', this.appId, 'users', this.userId, 'schedules');
+                        onSnapshot(schedColRef, (snapshot) => {
+                            const cloudSchedules = [];
+                            snapshot.forEach((docSnap) => {
+                                cloudSchedules.push({ id: docSnap.id, ...docSnap.data() });
+                            });
+                            cloudSchedules.sort((a, b) => `${a.tanggal || ''} ${a.jam || ''}`.localeCompare(`${b.tanggal || ''} ${b.jam || ''}`));
+                            if (window.onSchedulesSynced) window.onSchedulesSynced(cloudSchedules);
+                        }, (err) => {
+                            console.error("Schedule sync error:", err);
+                        });
+                    });
+                    return true;
+                } catch (e) {
+                    console.warn("Berjalan dalam mode penyimpanan lokal perangkat:", e);
+                    return false;
+                }
+            },
+            saveOrder: async function(orderObj) {
+                if (!this.enabled || !this.db || !this.userId) return;
+                const docRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'orders', String(orderObj.id));
+                await setDoc(docRef, orderObj);
+            },
+            deleteOrder: async function(orderId) {
+                if (!this.enabled || !this.db || !this.userId) return;
+                const docRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'orders', String(orderId));
+                await deleteDoc(docRef);
+            },
+            saveSchedule: async function(schedObj) {
+                if (!this.enabled || !this.db || !this.userId) return;
+                const docRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'schedules', String(schedObj.id));
+                await setDoc(docRef, schedObj);
+            },
+            deleteSchedule: async function(schedId) {
+                if (!this.enabled || !this.db || !this.userId) return;
+                const docRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'schedules', String(schedId));
+                await deleteDoc(docRef);
+            }
+        };
+    </script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Angka sejajar rapi untuk nominal uang */
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Sembunyikan scrollbar horizontal namun tetap bisa di-scroll */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Animasi masuk halus */
+        .fade-slide-up {
+            animation: fadeSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Animasi Bottom Sheet Modal */
+        .sheet-slide-up {
+            animation: sheetSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes sheetSlideUp {
+            from { opacity: 0; transform: translateY(100%); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Safe area untuk HP modern (iPhone notch / Android gesture bar) */
+        .pb-safe {
+            padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+        }
+    </style>
+</head>
+<body class="bg-slate-50 sm:bg-slate-200/80 text-slate-800 antialiased flex justify-center min-h-[100dvh]">
+
+    <!-- Container Mobile-First (Full screen di HP, terpusat rapi di Desktop) -->
+    <div class="w-full max-w-[480px] bg-slate-50 min-h-[100dvh] sm:my-4 sm:min-h-[850px] sm:rounded-[32px] sm:shadow-2xl sm:border sm:border-slate-200/80 flex flex-col relative overflow-x-hidden">
+
+        <!-- ==================== HEADER ==================== -->
+        <header class="bg-gradient-to-r from-blue-950 via-blue-900 to-blue-800 backdrop-blur-md border-b border-blue-400/20 px-4 py-3.5 sticky top-0 z-30 flex items-center justify-between gap-2 text-white">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 via-blue-500 to-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-950/40 shrink-0">
+                    <i data-lucide="trending-up" class="w-5 h-5 stroke-[2.5]"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-sm sm:text-base font-extrabold text-white leading-tight tracking-tight whitespace-nowrap">HOME SECURE</h1>
+                    <div class="flex items-center gap-1.5 mt-0.5">
+                        <p class="text-[11px] text-blue-200 font-medium whitespace-nowrap">Aplikasi Penjualan</p>
+                        <span id="db-status-badge" class="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-sky-400/15 text-sky-200 border border-sky-400/30 shrink-0" title="Database Tersimpan Aman">
+                            <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span>
+                            <span id="db-status-text">DB Aktif</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tombol Backup/Restore & Export CSV -->
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="openBackupModal()" class="p-2 rounded-xl bg-blue-950/70 hover:bg-blue-900 border border-blue-400/25 text-sky-300 transition" title="Backup & Restore Database">
+                    <i data-lucide="database" class="w-4 h-4"></i>
+                </button>
+                <button onclick="exportToCSV()" class="flex items-center gap-1.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:from-sky-300 hover:to-blue-400 active:scale-95 text-white text-xs font-extrabold px-3 py-2 rounded-xl transition shadow-sm shadow-blue-950/30" title="Unduh Laporan Excel/CSV">
+                    <i data-lucide="download" class="w-3.5 h-3.5 stroke-[2.5]"></i>
+                    <span>CSV</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- ==================== MAIN CONTENT ==================== -->
+        <main id="main-scroll-area" class="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-28 space-y-5">
+
+            <!-- VIEW UTAMA: DASHBOARD & RIWAYAT -->
+            <div id="view-home" class="space-y-5">
+            <!-- 1. RINGKASAN KPI (REKAP HARI INI) -->
+            <section id="section-dashboard" aria-label="Ringkasan Keuangan Hari Ini">
+                <!-- Kartu Utama: Total Profit Bersih Hari Ini -->
+                <div id="kpi-profit-card" class="bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 rounded-3xl p-5 text-white border border-blue-400/30 shadow-xl shadow-blue-900/20 relative overflow-hidden">
+                    <div class="absolute -right-8 -top-8 w-36 h-36 bg-sky-300/20 rounded-full blur-2xl pointer-events-none"></div>
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="text-blue-100 text-xs font-semibold uppercase tracking-wider">TOTAL PROFIT HARI INI</span>
+                                <span id="kpi-today-date-badge" class="bg-white/15 border border-white/25 text-white text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums">
+                                    --/--/----
+                                </span>
+                            </div>
+                            <h2 id="kpi-total-profit" class="text-2xl sm:text-3xl font-extrabold text-white tabular-nums mt-1.5 tracking-tight">Rp 0</h2>
+                        </div>
+                        <span id="kpi-avg-margin" class="bg-white/15 backdrop-blur-xs border border-white/25 text-sky-100 text-xs font-bold px-2.5 py-1 rounded-full tabular-nums shrink-0">
+                            Margin 0%
+                        </span>
+                    </div>
+
+                    <!-- Sub-metrik Hari Ini: Omzet, Modal, Jumlah Order -->
+                    <div class="grid grid-cols-3 gap-2 mt-4 pt-3.5 border-t border-white/15">
+                        <div>
+                            <span class="text-[10px] text-blue-200 block">Omzet Hari Ini</span>
+                            <span id="kpi-total-omzet" class="text-xs sm:text-sm font-bold text-white tabular-nums block truncate mt-0.5">Rp 0</span>
+                        </div>
+                        <div>
+                            <span class="text-[10px] text-blue-200 block">Modal Hari Ini</span>
+                            <span id="kpi-total-modal" class="text-xs sm:text-sm font-bold text-blue-100 tabular-nums block truncate mt-0.5">Rp 0</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[10px] text-blue-200 block">Order Hari Ini</span>
+                            <span id="kpi-total-orders" class="text-xs sm:text-sm font-bold text-sky-200 tabular-nums block mt-0.5">0 Order</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kartu Grafik Penjualan Tahunan (Januari - Desember) -->
+                <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/90 shadow-xs mt-4">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <div class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+                                <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-extrabold text-slate-900 leading-tight">Grafik Penjualan Tahunan</h3>
+                                <p class="text-[10px] font-medium text-slate-500">Performa Omzet & Profit (Jan – Des)</p>
+                            </div>
+                        </div>
+
+                        <!-- Pemilih Tahun (Year Selector) -->
+                        <div class="relative">
+                            <select id="chart-year-select" onchange="renderAnnualChart()" aria-label="Pilih Tahun Grafik" class="appearance-none bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-xl pl-3 pr-7 py-1.5 text-xs font-extrabold text-slate-800 focus:outline-none focus:border-blue-500 cursor-pointer transition">
+                                <option value="2025">2025</option>
+                                <option value="2026" selected>2026</option>
+                                <option value="2027">2027</option>
+                            </select>
+                            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-500 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        </div>
+                    </div>
+
+                    <!-- Ringkasan Cepat Khusus Tahun Terpilih -->
+                    <div class="flex items-center justify-between bg-blue-50/80 rounded-2xl px-3.5 py-2.5 mb-3 border border-blue-200/80">
+                        <div>
+                            <span class="text-[10px] font-semibold text-slate-500 block">Omzet Tahun <span id="chart-year-label-1">2026</span></span>
+                            <span id="chart-year-omzet" class="text-xs font-extrabold text-slate-900 tabular-nums">Rp 0</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[10px] font-semibold text-slate-500 block">Profit Tahun <span id="chart-year-label-2">2026</span></span>
+                            <span id="chart-year-profit" class="text-xs font-extrabold text-blue-600 tabular-nums">Rp 0</span>
+                        </div>
+                    </div>
+
+                    <!-- Legenda Kustom -->
+                    <div class="flex items-center gap-4 mb-2 px-1">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-xs bg-blue-900 inline-block"></span>
+                            <span class="text-[11px] font-bold text-slate-600">Omzet (Harga Jual)</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block"></span>
+                            <span class="text-[11px] font-bold text-slate-600">Profit Bersih</span>
+                        </div>
+                    </div>
+
+                    <!-- Canvas Chart.js Responsif -->
+                    <div class="relative w-full h-[215px]">
+                        <canvas id="annual-sales-chart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. DAFTAR RIWAYAT PENJUALAN & FILTER -->
+            <section id="section-history" aria-label="Riwayat Penjualan" class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-extrabold text-slate-900">Riwayat Penjualan</h2>
+                    <span id="filtered-count-badge" class="text-[11px] font-semibold text-slate-500 bg-slate-200/70 px-2.5 py-0.5 rounded-full">0 data</span>
+                </div>
+
+                <!-- Pencarian No. Order atau Tanggal -->
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="search-input" oninput="renderOrdersList()" placeholder="Cari No. Order atau Tanggal (misal: 2026-12)..." class="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-xs font-medium focus:outline-none focus:border-blue-500 transition">
+                </div>
+
+                <!-- Filter Chip Sumber Order -->
+                <div id="filter-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                    <button type="button" onclick="setSourceFilter('Semua')" data-filter="Semua" class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-blue-600 text-white border border-blue-600 whitespace-nowrap transition">Semua</button>
+                    <button type="button" onclick="setSourceFilter('Tiktokshop')" data-filter="Tiktokshop" class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap transition">Tiktokshop</button>
+                    <button type="button" onclick="setSourceFilter('Shopee')" data-filter="Shopee" class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap transition">Shopee</button>
+                    <button type="button" onclick="setSourceFilter('Invoice')" data-filter="Invoice" class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap transition">Invoice</button>
+                    <button type="button" onclick="setSourceFilter('Lainnya')" data-filter="Lainnya" class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap transition">Lainnya</button>
+                </div>
+
+                <!-- Container Daftar Kartu Order -->
+                <div id="orders-list-container" class="flex flex-col gap-3">
+                    <!-- Diisi secara dinamis oleh JavaScript -->
+                </div>
+            </section>
+            </div>
+
+            <!-- VIEW REKAP BULANAN (SEPERTI CONTOH LAPORAN REKAP PENJUALAN) -->
+            <section id="view-rekap" aria-label="Laporan Rekap Penjualan Bulanan" class="hidden space-y-4 fade-slide-up">
+                <!-- Header Laporan & Pemilih Bulan/Tahun -->
+                <div class="flex items-start justify-between gap-2 pt-0.5">
+                    <div>
+                        <span class="text-[10px] font-extrabold text-blue-600 uppercase tracking-widest block">LAPORAN</span>
+                        <h2 class="text-xl font-extrabold text-slate-900 tracking-tight leading-tight mt-0.5">Rekap Penjualan</h2>
+                    </div>
+
+                    <!-- Pemilih Bulan & Tahun -->
+                    <div class="flex items-center gap-1.5 bg-white border border-slate-200/90 rounded-2xl px-2.5 py-1.5 shadow-2xs">
+                        <select id="rekap-month-select" onchange="renderRekapPage()" aria-label="Pilih Bulan Rekap" class="bg-transparent text-xs font-bold text-slate-800 focus:outline-none cursor-pointer">
+                            <option value="01">Januari</option>
+                            <option value="02">Februari</option>
+                            <option value="03">Maret</option>
+                            <option value="04">April</option>
+                            <option value="05">Mei</option>
+                            <option value="06">Juni</option>
+                            <option value="07">Juli</option>
+                            <option value="08">Agustus</option>
+                            <option value="09">September</option>
+                            <option value="10">Oktober</option>
+                            <option value="11">November</option>
+                            <option value="12">Desember</option>
+                        </select>
+                        <select id="rekap-year-select" onchange="renderRekapPage()" aria-label="Pilih Tahun Rekap" class="bg-transparent text-xs font-bold text-slate-800 focus:outline-none cursor-pointer">
+                            <option value="2025">2025</option>
+                            <option value="2026">2026</option>
+                            <option value="2027">2027</option>
+                        </select>
+                        <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                    </div>
+                </div>
+
+                <!-- 3 Kartu Ringkasan Bulanan (Omset Bulanan, Total Transaksi, Profit Bulanan) -->
+                <div class="grid grid-cols-1 gap-2.5">
+                    <!-- Kartu 1: Omset Bulanan -->
+                    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-2xs flex items-center gap-3.5">
+                        <div class="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200/70 text-blue-600 flex items-center justify-center shrink-0">
+                            <i data-lucide="circle-dollar-sign" class="w-5 h-5"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <span class="text-[11px] font-medium text-slate-500 block">Omset bulanan</span>
+                            <span id="rekap-monthly-omzet" class="text-base sm:text-lg font-extrabold text-slate-900 tabular-nums block truncate">Rp 0</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <!-- Kartu 2: Total Transaksi -->
+                        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-2xs flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200/70 text-slate-700 flex items-center justify-center shrink-0">
+                                <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <span class="text-[10px] font-medium text-slate-500 block">Total transaksi</span>
+                                <span id="rekap-monthly-count" class="text-sm font-extrabold text-slate-900 tabular-nums block truncate">0 Order</span>
+                            </div>
+                        </div>
+
+                        <!-- Kartu 3: Profit Bulanan -->
+                        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-2xs flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-blue-600 border border-blue-500/30 text-white flex items-center justify-center shrink-0">
+                                <i data-lucide="trending-up" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <span class="text-[10px] font-medium text-slate-500 block">Profit bulanan</span>
+                                <span id="rekap-monthly-profit" class="text-sm font-extrabold text-blue-600 tabular-nums block truncate">Rp 0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kartu Rincian Harian dalam Bulan Terpilih -->
+                <div class="bg-white rounded-3xl p-4 border border-slate-200/90 shadow-2xs">
+                    <div class="flex items-center justify-between pb-3 mb-2 border-b border-slate-100">
+                        <div>
+                            <span class="text-[10px] font-extrabold text-blue-600 uppercase tracking-widest block">RINCIAN HARIAN</span>
+                            <h3 id="rekap-period-heading" class="text-sm font-extrabold text-slate-900 mt-0.5">Desember 2026</h3>
+                        </div>
+                        <div class="w-8 h-8 rounded-xl bg-slate-50 border border-slate-200/70 text-slate-500 flex items-center justify-center">
+                            <i data-lucide="bar-chart-2" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+
+                    <!-- Daftar Rincian Per Tanggal -->
+                    <div id="rekap-daily-list" class="divide-y divide-slate-100">
+                        <!-- Diisi secara dinamis oleh JavaScript -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW JADWAL TEKNISI (INPUT & REKAP JADWAL TEKNISI) -->
+            <section id="view-jadwal" aria-label="Jadwal Teknisi" class="hidden space-y-4 fade-slide-up">
+                <!-- Header Jadwal & Tombol Tambah Jadwal -->
+                <div class="flex items-center justify-between gap-2 pt-0.5">
+                    <div>
+                        <span class="text-[10px] font-extrabold text-blue-600 uppercase tracking-widest block">OPERASIONAL TEKNISI</span>
+                        <h2 class="text-xl font-extrabold text-slate-900 tracking-tight leading-tight mt-0.5">Jadwal Teknisi</h2>
+                    </div>
+                    <button type="button" onclick="openScheduleModal()" class="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 border border-blue-500/30 active:scale-95 text-white text-xs font-bold px-3.5 py-2.5 rounded-2xl shadow-md shadow-blue-600/20 transition">
+                        <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                        <span>Input Jadwal</span>
+                    </button>
+                </div>
+
+                <!-- Ringkasan Rekap Jadwal Teknisi -->
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="bg-white rounded-2xl p-3 border border-slate-200/90 shadow-2xs">
+                        <span class="text-[10px] font-semibold text-slate-500 block">Total Jadwal</span>
+                        <span id="sched-kpi-total" class="text-base font-extrabold text-slate-900 tabular-nums mt-0.5 block">0</span>
+                    </div>
+                    <div class="bg-sky-50/80 rounded-2xl p-3 border border-sky-200/80 shadow-2xs">
+                        <span class="text-[10px] font-semibold text-sky-700 block">Terjadwal</span>
+                        <span id="sched-kpi-pending" class="text-base font-extrabold text-sky-700 tabular-nums mt-0.5 block">0</span>
+                    </div>
+                    <div class="bg-blue-600 rounded-2xl p-3 border border-blue-500/30 shadow-2xs">
+                        <span class="text-[10px] font-semibold text-blue-100 block">Selesai</span>
+                        <span id="sched-kpi-done" class="text-base font-extrabold text-white tabular-nums mt-0.5 block">0</span>
+                    </div>
+                </div>
+
+                <!-- Pencarian & Filter Rekap Jadwal -->
+                <div class="space-y-2.5">
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="sched-search-input" oninput="renderSchedulesList()" placeholder="Cari customer, alamat, atau agenda..." class="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-xs font-medium focus:outline-none focus:border-blue-500 transition">
+                    </div>
+
+                    <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                        <button type="button" onclick="setScheduleFilter('Semua')" data-sched-filter="Semua" class="sched-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-blue-600 text-white border border-blue-600 whitespace-nowrap transition">Semua</button>
+                        <button type="button" onclick="setScheduleFilter('Terjadwal')" data-sched-filter="Terjadwal" class="sched-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap transition">Terjadwal</button>
+                        <button type="button" onclick="setScheduleFilter('Selesai')" data-sched-filter="Selesai" class="sched-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap transition">Selesai</button>
+                    </div>
+                </div>
+
+                <!-- Daftar Rekap Jadwal Teknisi -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Rekap Jadwal Teknisi</h3>
+                        <span id="sched-count-badge" class="text-[11px] font-semibold text-slate-500 bg-slate-200/70 px-2.5 py-0.5 rounded-full">0 jadwal</span>
+                    </div>
+                    <div id="schedules-list-container" class="flex flex-col gap-3">
+                        <!-- Diisi secara dinamis oleh JavaScript -->
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- ==================== BOTTOM NAVIGATION BAR DENGAN TOMBOL '+', REKAP & JADWAL ==================== -->
+        <nav aria-label="Navigasi Utama" class="fixed sm:absolute bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-1.5 pt-2 pb-safe sm:pb-4 grid grid-cols-5 items-center shadow-[0_-6px_24px_-6px_rgba(15,23,42,0.08)]">
+            <!-- Tab Dashboard -->
+            <button type="button" id="nav-btn-dashboard" onclick="switchMainTab('dashboard')" class="flex flex-col items-center gap-1 py-1 text-blue-600 transition">
+                <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                <span class="text-[10px] font-extrabold tracking-tight">Dashboard</span>
+            </button>
+
+            <!-- Tab Riwayat -->
+            <button type="button" id="nav-btn-history" onclick="switchMainTab('history')" class="flex flex-col items-center gap-1 py-1 text-slate-400 hover:text-blue-600 transition">
+                <i data-lucide="receipt-text" class="w-5 h-5"></i>
+                <span class="text-[10px] font-bold tracking-tight">Riwayat</span>
+            </button>
+
+            <!-- Tombol '+' Tengah (Floating Action Button) -->
+            <div class="relative -mt-7 flex flex-col items-center">
+                <button type="button" onclick="openOrderModal()" aria-label="Input Order Baru" class="w-[50px] h-[50px] rounded-full bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 hover:from-sky-400 hover:to-blue-600 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-blue-600/35 ring-4 ring-white transition-all">
+                    <i data-lucide="plus" class="w-6 h-6 stroke-[2.75]"></i>
+                </button>
+                <span class="text-[10px] font-extrabold text-blue-600 mt-1">Order</span>
+            </div>
+
+            <!-- Tab Rekap Bulanan -->
+            <button type="button" id="nav-btn-rekap" onclick="switchMainTab('rekap')" class="flex flex-col items-center gap-1 py-1 text-slate-400 hover:text-blue-600 transition">
+                <i data-lucide="calendar-range" class="w-5 h-5"></i>
+                <span class="text-[10px] font-bold tracking-tight">Rekap</span>
+            </button>
+
+            <!-- Tab Jadwal Teknisi -->
+            <button type="button" id="nav-btn-jadwal" onclick="switchMainTab('jadwal')" class="flex flex-col items-center gap-1 py-1 text-slate-400 hover:text-blue-600 transition">
+                <i data-lucide="wrench" class="w-5 h-5"></i>
+                <span class="text-[10px] font-bold tracking-tight">Jadwal</span>
+            </button>
+        </nav>
+
+        <!-- ==================== MODAL / BOTTOM SHEET INPUT & EDIT ORDER ==================== -->
+        <div id="order-form-modal" class="hidden fixed sm:absolute inset-0 z-40 flex items-end sm:items-center justify-center">
+            <!-- Backdrop Gelap -->
+            <div onclick="closeOrderModal()" class="absolute inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"></div>
+
+            <!-- Konten Bottom Sheet / Modal Order -->
+            <div class="relative w-full max-w-[480px] bg-white rounded-t-[28px] sm:rounded-3xl p-5 pb-6 shadow-2xl border-t sm:border border-slate-200/80 sheet-slide-up max-h-[92vh] overflow-y-auto no-scrollbar z-10">
+                <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-3.5 sm:hidden"></div>
+
+                <!-- Header Modal Order -->
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-2.5">
+                        <div id="form-mode-icon" class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <h2 id="form-title" class="text-sm font-extrabold text-slate-900 leading-tight">Input Order Baru</h2>
+                            <p id="form-subtitle" class="text-[11px] font-medium text-slate-500">Profit otomatis dihitung dari Harga Jual - Modal</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeOrderModal()" aria-label="Tutup Form Order" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- Form Input Order -->
+                <form id="order-form" onsubmit="handleFormSubmit(event)" class="space-y-3.5">
+                    <input type="hidden" id="edit-order-id" value="">
+
+                    <!-- Baris 1: Tanggal & No. Order -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="input-tanggal" class="block text-xs font-bold text-slate-700 mb-1">Tanggal</label>
+                            <input type="date" id="input-tanggal" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition">
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label for="input-no-order" class="block text-xs font-bold text-slate-700">No. Order</label>
+                                <button type="button" onclick="generateAutoOrderNumber()" class="text-[10px] font-extrabold text-blue-600 hover:text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md transition">
+                                    Auto
+                                </button>
+                            </div>
+                            <input type="text" id="input-no-order" oninput="checkDuplicateOrderLive()" required placeholder="Contoh: SHP-261201-01" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 uppercase focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition">
+                            <p id="no-order-error-msg" class="hidden text-[10px] font-bold text-rose-600 mt-1 flex items-center gap-1">
+                                <i data-lucide="alert-circle" class="w-3 h-3 shrink-0"></i>
+                                <span>No. Order ini sudah pernah tercatat!</span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Baris 2: Modal & Harga Jual -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="input-modal" class="block text-xs font-bold text-slate-700 mb-1">Modal (Rp)</label>
+                            <div class="relative">
+                                <span class="text-xs font-bold text-slate-400 absolute left-3 top-1/2 -translate-y-1/2">Rp</span>
+                                <input type="text" inputmode="numeric" id="input-modal" oninput="handleCurrencyInput(this)" required placeholder="0" class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2.5 text-xs font-extrabold text-slate-800 tabular-nums focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="input-harga-jual" class="block text-xs font-bold text-slate-700 mb-1">Harga Jual (Rp)</label>
+                            <div class="relative">
+                                <span class="text-xs font-bold text-slate-400 absolute left-3 top-1/2 -translate-y-1/2">Rp</span>
+                                <input type="text" inputmode="numeric" id="input-harga-jual" oninput="handleCurrencyInput(this)" required placeholder="0" class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2.5 text-xs font-extrabold text-slate-800 tabular-nums focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Kotak Kalkulasi Profit Otomatis Real-Time -->
+                    <div id="live-profit-box" class="rounded-2xl p-3 border bg-slate-50 border-slate-200/80 flex items-center justify-between transition-colors">
+                        <div class="flex items-center gap-2.5">
+                            <div id="live-profit-icon-wrap" class="w-8 h-8 rounded-xl bg-slate-200/70 text-slate-500 flex items-center justify-center">
+                                <i data-lucide="calculator" class="w-4 h-4"></i>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-semibold text-slate-400 block uppercase tracking-wider">PROFIT OTOMATIS</span>
+                                <span id="live-profit-status" class="text-[11px] font-bold text-slate-600">Masukkan Modal & Harga Jual</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span id="live-profit-amount" class="text-sm font-extrabold tabular-nums text-slate-800 block">Rp 0</span>
+                            <span id="live-profit-margin" class="text-[10px] font-semibold text-slate-400 tabular-nums">Margin: 0.0%</span>
+                        </div>
+                    </div>
+
+                    <!-- Baris 3: Sumber Order -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Sumber Order</label>
+                        <div class="grid grid-cols-4 gap-2">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="sumber-order" value="Tiktokshop" checked class="peer sr-only">
+                                <div class="text-center py-2 px-1 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-slate-900 peer-checked:text-pink-400 peer-checked:border-slate-900 transition">
+                                    Tiktokshop
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="sumber-order" value="Shopee" class="peer sr-only">
+                                <div class="text-center py-2 px-1 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-orange-500 peer-checked:text-white peer-checked:border-orange-500 transition">
+                                    Shopee
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="sumber-order" value="Invoice" class="peer sr-only">
+                                <div class="text-center py-2 px-1 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600 transition">
+                                    Invoice
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="sumber-order" value="Lainnya" class="peer sr-only">
+                                <div class="text-center py-2 px-1 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition">
+                                    Lainnya
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Tombol Simpan / Batal -->
+                    <div class="grid grid-cols-3 gap-2.5 pt-2">
+                        <button type="button" onclick="closeOrderModal()" class="col-span-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl text-xs transition">
+                            Batal
+                        </button>
+                        <button type="submit" id="btn-submit-order" class="col-span-2 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-extrabold py-3 rounded-xl text-xs sm:text-sm shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                            <span id="btn-submit-text">Simpan Order</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ==================== MODAL / BOTTOM SHEET INPUT & EDIT JADWAL TEKNISI ==================== -->
+        <div id="schedule-form-modal" class="hidden fixed sm:absolute inset-0 z-40 flex items-end sm:items-center justify-center">
+            <!-- Backdrop Gelap -->
+            <div onclick="closeScheduleModal()" class="absolute inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"></div>
+
+            <!-- Konten Bottom Sheet / Modal Jadwal -->
+            <div class="relative w-full max-w-[480px] bg-white rounded-t-[28px] sm:rounded-3xl p-5 pb-6 shadow-2xl border-t sm:border border-slate-200/80 sheet-slide-up max-h-[92vh] overflow-y-auto no-scrollbar z-10">
+                <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-3.5 sm:hidden"></div>
+
+                <!-- Header Modal Jadwal -->
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                            <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <h2 id="sched-form-title" class="text-sm font-extrabold text-slate-900 leading-tight">Input Jadwal Teknisi</h2>
+                            <p class="text-[11px] font-medium text-slate-500">Catat jadwal pemasangan & layanan teknisi</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeScheduleModal()" aria-label="Tutup Form Jadwal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- Form Input Jadwal -->
+                <form id="schedule-form" onsubmit="handleScheduleSubmit(event)" class="space-y-3.5">
+                    <input type="hidden" id="edit-sched-id" value="">
+
+                    <!-- Baris 1: Tanggal & Jam -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="sched-tanggal" class="block text-xs font-bold text-slate-700 mb-1">Tanggal</label>
+                            <input type="date" id="sched-tanggal" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition">
+                        </div>
+                        <div>
+                            <label for="sched-jam" class="block text-xs font-bold text-slate-700 mb-1">Jam</label>
+                            <input type="time" id="sched-jam" required value="09:00" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition">
+                        </div>
+                    </div>
+
+                    <!-- Baris 2: Nama Customer & No. WA -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="sched-customer" class="block text-xs font-bold text-slate-700 mb-1">Nama Customer</label>
+                            <input type="text" id="sched-customer" required placeholder="Contoh: Bpk. Budi Santoso" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition">
+                        </div>
+                        <div>
+                            <label for="sched-wa" class="block text-xs font-bold text-slate-700 mb-1">No. WA</label>
+                            <input type="tel" inputmode="tel" id="sched-wa" required placeholder="Contoh: 081234567890" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 tabular-nums focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition">
+                        </div>
+                    </div>
+
+                    <!-- Baris 3: Alamat -->
+                    <div>
+                        <label for="sched-alamat" class="block text-xs font-bold text-slate-700 mb-1">Alamat</label>
+                        <textarea id="sched-alamat" rows="2" required placeholder="Masukkan alamat lengkap lokasi pemasangan/service..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition resize-none"></textarea>
+                    </div>
+
+                    <!-- Baris 4: Pilihan Agenda -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Agenda</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="sched-agenda" value="Pemasangan Smartlock" checked class="peer sr-only">
+                                <div class="text-center py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600 transition">
+                                    Pemasangan Smartlock
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="sched-agenda" value="Pemasangan Access Door Lock" class="peer sr-only">
+                                <div class="text-center py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition">
+                                    Pemasangan Access Door Lock
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="sched-agenda" value="Service On Site" class="peer sr-only">
+                                <div class="text-center py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-sky-600 peer-checked:text-white peer-checked:border-sky-600 transition">
+                                    Service On Site
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="sched-agenda" value="Lainnya" class="peer sr-only">
+                                <div class="text-center py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-slate-800 peer-checked:text-white peer-checked:border-slate-800 transition">
+                                    Lainnya
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Tombol Aksi Modal Jadwal -->
+                    <div class="grid grid-cols-3 gap-2.5 pt-2">
+                        <button type="button" onclick="closeScheduleModal()" class="col-span-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl text-xs transition">
+                            Batal
+                        </button>
+                        <button type="submit" class="col-span-2 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-extrabold py-3 rounded-xl text-xs sm:text-sm shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                            <span id="sched-submit-text">Simpan Jadwal</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ==================== CUSTOM CONFIRMATION MODAL (PENGGANTI CONFIRM BAWAAN) ==================== -->
+        <div id="delete-confirm-modal" class="hidden fixed sm:absolute inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+            <div class="bg-white rounded-3xl p-5 w-full max-w-[340px] shadow-2xl fade-slide-up text-center">
+                <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
+                    <i data-lucide="trash-2" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-base font-extrabold text-slate-900">Hapus Data Order?</h3>
+                <p id="delete-modal-desc" class="text-xs text-slate-500 mt-1.5">Data order yang dihapus tidak dapat dikembalikan.</p>
+                <div class="grid grid-cols-2 gap-2.5 mt-5">
+                    <button type="button" onclick="closeDeleteModal()" class="py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition">Batal</button>
+                    <button type="button" id="confirm-delete-btn" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-bold text-white shadow-sm transition">Ya, Hapus</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== MODAL BACKUP & RESTORE DATABASE ==================== -->
+        <div id="backup-modal" class="hidden fixed sm:absolute inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+            <div class="bg-white rounded-3xl p-5 w-full max-w-[360px] shadow-2xl fade-slide-up">
+                <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                            <i data-lucide="database" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-extrabold text-slate-900">Penyimpanan Database</h3>
+                            <p id="backup-db-info" class="text-[10px] font-medium text-slate-500">Tersimpan otomatis di perangkat</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeBackupModal()" class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+
+                <div class="space-y-2.5">
+                    <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/70 flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-600">Total Data Tersimpan</span>
+                        <span id="backup-total-records" class="text-xs font-extrabold text-slate-900 tabular-nums">0 Order</span>
+                    </div>
+
+                    <button type="button" onclick="downloadDatabaseBackup()" class="w-full py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition">
+                        <i data-lucide="download-cloud" class="w-4 h-4"></i>
+                        <span>Cadangkan Database (.JSON)</span>
+                    </button>
+
+                    <label class="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition">
+                        <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                        <span>Pulihkan Database (.JSON)</span>
+                        <input type="file" id="restore-file-input" accept=".json" onchange="handleRestoreDatabase(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== TOAST NOTIFICATION ==================== -->
+        <div id="toast-box" class="fixed sm:absolute bottom-24 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-[380px] pointer-events-none flex flex-col gap-2"></div>
+
+    </div>
+
+    <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+    <script>
+        const STORAGE_KEY = 'catatjual_pro_orders_v2';
+        const SCHEDULE_STORAGE_KEY = 'homesecure_schedules_v1';
+        let orders = [];
+        let schedules = [];
+        let activeSourceFilter = 'Semua';
+        let activeScheduleFilter = 'Semua';
+        let pendingDeleteId = null;
+        let pendingDeleteType = 'order';
+        let annualChartInstance = null;
+
+        // Data contoh realistis lintas bulan di tahun 2026 agar grafik langsung hidup saat pertama kali dibuka
+        const sampleOrders = [
+            { id: '101', tanggal: '2026-01-14', noOrder: 'SHP-260114-101', modal: 620000, hargaJual: 950000, profit: 330000, sumber: 'Shopee' },
+            { id: '102', tanggal: '2026-02-19', noOrder: 'TT-260219-204', modal: 780000, hargaJual: 1180000, profit: 400000, sumber: 'Tiktokshop' },
+            { id: '103', tanggal: '2026-03-11', noOrder: 'INV-2026-003', modal: 950000, hargaJual: 1420000, profit: 470000, sumber: 'Invoice' },
+            { id: '104', tanggal: '2026-04-22', noOrder: 'SHP-260422-319', modal: 840000, hargaJual: 1290000, profit: 450000, sumber: 'Shopee' },
+            { id: '105', tanggal: '2026-05-16', noOrder: 'TT-260516-412', modal: 1120000, hargaJual: 1690000, profit: 570000, sumber: 'Tiktokshop' },
+            { id: '106', tanggal: '2026-06-25', noOrder: 'SHP-260625-508', modal: 980000, hargaJual: 1480000, profit: 500000, sumber: 'Shopee' },
+            { id: '107', tanggal: '2026-07-18', noOrder: 'INV-2026-007', modal: 1250000, hargaJual: 1890000, profit: 640000, sumber: 'Invoice' },
+            { id: '108', tanggal: '2026-08-17', noOrder: 'TT-260817-817', modal: 1450000, hargaJual: 2250000, profit: 800000, sumber: 'Tiktokshop' },
+            { id: '109', tanggal: '2026-09-21', noOrder: 'SHP-260921-614', modal: 1180000, hargaJual: 1760000, profit: 580000, sumber: 'Shopee' },
+            { id: '110', tanggal: '2026-10-12', noOrder: 'LNY-261012-702', modal: 1320000, hargaJual: 1980000, profit: 660000, sumber: 'Lainnya' },
+            { id: '111', tanggal: '2026-11-29', noOrder: '2611256VW7KFGK', modal: 7500, hargaJual: 30000, profit: 22500, sumber: 'Shopee' },
+            { id: '112', tanggal: getTodayISO(), noOrder: 'TT-261201-884', modal: 850000, hargaJual: 1390000, profit: 540000, sumber: 'Tiktokshop' },
+            { id: '113', tanggal: getTodayISO(), noOrder: 'SHP-261201-412', modal: 640000, hargaJual: 980000, profit: 340000, sumber: 'Shopee' }
+        ];
+
+        // ==================== UTILITAS TANGGAL & FORMAT RUPIAH ====================
+        function getTodayISO() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset() * 60000;
+            return new Date(now - offset).toISOString().split('T')[0];
+        }
+
+        function formatDateIndo(isoDate) {
+            if (!isoDate) return '-';
+            const parts = isoDate.split('-');
+            if (parts.length !== 3) return isoDate;
+            const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            return `${parts[2]} ${bulan[parseInt(parts[1], 10) - 1]} ${parts[0]}`;
+        }
+
+        function formatDateSlash(isoDate) {
+            if (!isoDate) return '-';
+            const parts = isoDate.split('-');
+            if (parts.length !== 3) return isoDate;
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+
+        function formatRupiahWA(angka) {
+            const isNegative = angka < 0;
+            const formatted = Math.abs(Math.round(angka)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            return isNegative ? `Rp. -${formatted}` : `Rp. ${formatted}`;
+        }
+
+        function formatRupiah(angka) {
+            const isNegative = angka < 0;
+            const formatted = new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(Math.abs(angka));
+            return isNegative ? `-${formatted}` : formatted;
+        }
+
+        function parseCurrencyString(str) {
+            if (!str) return 0;
+            const cleaned = str.toString().replace(/[^0-9]/g, '');
+            return parseInt(cleaned, 10) || 0;
+        }
+
+        function formatInputNumber(num) {
+            if (!num && num !== 0) return '';
+            if (num === 0) return '';
+            return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
+
+        // ==================== PENYIMPANAN LOCALSTORAGE ====================
+        function loadOrders() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try {
+                    orders = JSON.parse(saved);
+                } catch (e) {
+                    orders = [...sampleOrders];
+                }
+            } else {
+                orders = [...sampleOrders];
+                saveOrders();
+            }
+        }
+
+        function saveOrders() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+        }
+
+        function loadSchedules() {
+            const saved = localStorage.getItem(SCHEDULE_STORAGE_KEY);
+            if (saved) {
+                try {
+                    schedules = JSON.parse(saved);
+                } catch (e) {
+                    schedules = [];
+                }
+            } else {
+                schedules = [
+                    {
+                        id: 'SCH-1',
+                        tanggal: getTodayISO(),
+                        jam: '10:00',
+                        customer: 'Bpk. Hendra Wijaya',
+                        noWa: '081234567890',
+                        alamat: 'Jl. Dago Pakar Permai No. 18, Bandung',
+                        agenda: 'Pemasangan Smartlock',
+                        status: 'Terjadwal'
+                    },
+                    {
+                        id: 'SCH-2',
+                        tanggal: getTodayISO(),
+                        jam: '14:30',
+                        customer: 'PT. Maju Bersama',
+                        noWa: '085712345678',
+                        alamat: 'Ruko Paskal Hyper Square Blok B-12, Bandung',
+                        agenda: 'Pemasangan Access Door Lock',
+                        status: 'Selesai'
+                    }
+                ];
+                saveSchedules();
+            }
+        }
+
+        function saveSchedules() {
+            localStorage.setItem(SCHEDULE_STORAGE_KEY, JSON.stringify(schedules));
+        }
+
+        function openBackupModal() {
+            document.getElementById('backup-total-records').textContent = `${orders.length} Order`;
+            document.getElementById('backup-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeBackupModal() {
+            document.getElementById('backup-modal').classList.add('hidden');
+        }
+
+        function downloadDatabaseBackup() {
+            const dataStr = JSON.stringify(orders, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Backup_Database_HomeSecure_${getTodayISO()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('File backup database (.JSON) berhasil diunduh!', 'success');
+        }
+
+        function handleRestoreDatabase(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (!Array.isArray(imported)) throw new Error('Format tidak valid');
+                    orders = imported;
+                    saveOrders();
+                    if (window.CloudDB && window.CloudDB.enabled) {
+                        for (const item of orders) {
+                            await window.CloudDB.saveOrder(item);
+                        }
+                    }
+                    renderAll();
+                    closeBackupModal();
+                    showToast(`Berhasil memulihkan ${orders.length} data order!`, 'success');
+                } catch (err) {
+                    showToast('File backup tidak valid atau rusak.', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // ==================== KALKULASI PROFIT REAL-TIME DI FORM ====================
+        function handleCurrencyInput(inputEl) {
+            const rawVal = parseCurrencyString(inputEl.value);
+            inputEl.value = formatInputNumber(rawVal);
+            updateLiveProfitPreview();
+        }
+
+        function updateLiveProfitPreview() {
+            const modal = parseCurrencyString(document.getElementById('input-modal').value);
+            const hargaJual = parseCurrencyString(document.getElementById('input-harga-jual').value);
+            const profit = hargaJual - modal;
+
+            const box = document.getElementById('live-profit-box');
+            const iconWrap = document.getElementById('live-profit-icon-wrap');
+            const statusText = document.getElementById('live-profit-status');
+            const amountText = document.getElementById('live-profit-amount');
+            const marginText = document.getElementById('live-profit-margin');
+
+            // Hitung persentase margin terhadap harga jual
+            const margin = hargaJual > 0 ? ((profit / hargaJual) * 100).toFixed(1) : '0.0';
+
+            amountText.textContent = formatRupiah(profit);
+            marginText.textContent = `Margin: ${margin}%`;
+
+            // Reset kelas warna
+            box.className = 'rounded-2xl p-3 border flex items-center justify-between transition-colors';
+            iconWrap.className = 'w-8 h-8 rounded-xl flex items-center justify-center';
+            amountText.className = 'text-sm font-extrabold tabular-nums block';
+
+            if (modal === 0 && hargaJual === 0) {
+                box.classList.add('bg-slate-50', 'border-slate-200/80');
+                iconWrap.classList.add('bg-slate-200/70', 'text-slate-500');
+                statusText.textContent = 'Masukkan Modal & Harga Jual';
+                statusText.className = 'text-[11px] font-bold text-slate-600';
+                amountText.classList.add('text-slate-800');
+            } else if (profit > 0) {
+                box.classList.add('bg-blue-50/90', 'border-blue-200');
+                iconWrap.classList.add('bg-blue-600', 'text-white');
+                statusText.textContent = 'Untung (Profit Positif)';
+                statusText.className = 'text-[11px] font-bold text-blue-700';
+                amountText.classList.add('text-blue-700');
+            } else if (profit < 0) {
+                box.classList.add('bg-rose-50/80', 'border-rose-200');
+                iconWrap.classList.add('bg-rose-500', 'text-white');
+                statusText.textContent = 'Rugi (Harga Jual < Modal)';
+                statusText.className = 'text-[11px] font-bold text-rose-700';
+                amountText.classList.add('text-rose-700');
+            } else {
+                box.classList.add('bg-amber-50/80', 'border-amber-200');
+                iconWrap.classList.add('bg-amber-500', 'text-white');
+                statusText.textContent = 'Impas (Break Even)';
+                statusText.className = 'text-[11px] font-bold text-amber-700';
+                amountText.classList.add('text-amber-700');
+            }
+        }
+
+        function generateAutoOrderNumber() {
+            const sumber = document.querySelector('input[name="sumber-order"]:checked')?.value || 'ORD';
+            const prefixMap = {
+                'Tiktokshop': 'TT',
+                'Shopee': 'SHP',
+                'Invoice': 'INV',
+                'Lainnya': 'ORD'
+            };
+            const prefix = prefixMap[sumber] || 'ORD';
+            const datePart = getTodayISO().replace(/-/g, '').slice(2); // YYMMDD
+            let candidate = '';
+            // Pastikan nomor auto yang digenerate belum ada di daftar orders
+            do {
+                const randomPart = Math.floor(100 + Math.random() * 900);
+                candidate = `${prefix}-${datePart}-${randomPart}`;
+            } while (isDuplicateOrderNumber(candidate));
+            document.getElementById('input-no-order').value = candidate;
+            checkDuplicateOrderLive();
+        }
+
+        // ==================== VALIDASI DUPLIKASI NO. ORDER ====================
+        function isDuplicateOrderNumber(noOrder, excludeId = '') {
+            const normalized = noOrder.trim().toUpperCase();
+            if (!normalized) return false;
+            return orders.some(o => o.noOrder.trim().toUpperCase() === normalized && o.id !== excludeId);
+        }
+
+        function checkDuplicateOrderLive() {
+            const inputEl = document.getElementById('input-no-order');
+            const errorMsgEl = document.getElementById('no-order-error-msg');
+            const editId = document.getElementById('edit-order-id').value;
+            const isDup = isDuplicateOrderNumber(inputEl.value, editId);
+
+            if (isDup) {
+                inputEl.classList.remove('border-slate-200', 'focus:border-blue-500', 'focus:ring-blue-500/20', 'bg-slate-50');
+                inputEl.classList.add('border-rose-500', 'focus:border-rose-500', 'focus:ring-rose-500/20', 'bg-rose-50/50', 'text-rose-700');
+                errorMsgEl.classList.remove('hidden');
+                lucide.createIcons();
+            } else {
+                inputEl.classList.remove('border-rose-500', 'focus:border-rose-500', 'focus:ring-rose-500/20', 'bg-rose-50/50', 'text-rose-700');
+                inputEl.classList.add('border-slate-200', 'focus:border-blue-500', 'focus:ring-blue-500/20', 'bg-slate-50');
+                errorMsgEl.classList.add('hidden');
+            }
+            return isDup;
+        }
+
+        // ==================== KONTROL NAVIGASI & MODAL FORM ORDER ====================
+        function switchMainTab(tabName) {
+            const viewHome = document.getElementById('view-home');
+            const viewRekap = document.getElementById('view-rekap');
+            const viewJadwal = document.getElementById('view-jadwal');
+            const scrollArea = document.getElementById('main-scroll-area');
+
+            viewHome.classList.add('hidden');
+            viewRekap.classList.add('hidden');
+            viewJadwal.classList.add('hidden');
+
+            if (tabName === 'rekap') {
+                viewRekap.classList.remove('hidden');
+                renderRekapPage();
+                if (scrollArea) scrollArea.scrollTo({ top: 0, behavior: 'smooth' });
+            } else if (tabName === 'jadwal') {
+                viewJadwal.classList.remove('hidden');
+                renderSchedulesList();
+                if (scrollArea) scrollArea.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+                viewHome.classList.remove('hidden');
+                if (tabName === 'history') {
+                    const target = document.getElementById('section-history');
+                    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                } else {
+                    if (scrollArea) scrollArea.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+            }
+            updateBottomNavActiveState(tabName);
+        }
+
+        function updateBottomNavActiveState(activeTab) {
+            const dashBtn = document.getElementById('nav-btn-dashboard');
+            const histBtn = document.getElementById('nav-btn-history');
+            const rekapBtn = document.getElementById('nav-btn-rekap');
+            const jadwalBtn = document.getElementById('nav-btn-jadwal');
+            if (!dashBtn || !histBtn || !rekapBtn || !jadwalBtn) return;
+
+            const inactiveClass = 'flex flex-col items-center gap-1 py-1 text-slate-400 hover:text-blue-600 transition';
+            const activeClass = 'flex flex-col items-center gap-1 py-1 text-blue-600 transition';
+
+            dashBtn.className = activeTab === 'dashboard' ? activeClass : inactiveClass;
+            histBtn.className = activeTab === 'history' ? activeClass : inactiveClass;
+            rekapBtn.className = activeTab === 'rekap' ? activeClass : inactiveClass;
+            jadwalBtn.className = activeTab === 'jadwal' ? activeClass : inactiveClass;
+        }
+
+        function openOrderModal() {
+            resetFormToCreate();
+            const modal = document.getElementById('order-form-modal');
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+            setTimeout(() => {
+                document.getElementById('input-no-order').focus();
+            }, 120);
+        }
+
+        function closeOrderModal() {
+            document.getElementById('order-form-modal').classList.add('hidden');
+            resetFormToCreate();
+        }
+
+        // ==================== SUBMIT, EDIT & HAPUS ORDER ====================
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            const editId = document.getElementById('edit-order-id').value;
+            const tanggal = document.getElementById('input-tanggal').value;
+            const noOrder = document.getElementById('input-no-order').value.trim().toUpperCase();
+            const modal = parseCurrencyString(document.getElementById('input-modal').value);
+            const hargaJual = parseCurrencyString(document.getElementById('input-harga-jual').value);
+            const sumber = document.querySelector('input[name="sumber-order"]:checked').value;
+            const profit = hargaJual - modal;
+
+            if (!noOrder) {
+                showToast('Nomor Order wajib diisi!', 'error');
+                return;
+            }
+
+            // Tolak penyimpanan jika No. Order sudah pernah tercatat sebelumnya
+            if (isDuplicateOrderNumber(noOrder, editId)) {
+                checkDuplicateOrderLive();
+                document.getElementById('input-no-order').focus();
+                showToast(`Ditolak! No. Order "${noOrder}" sudah pernah tercatat.`, 'error');
+                return;
+            }
+
+            if (editId) {
+                // Mode Update Order
+                const idx = orders.findIndex(o => o.id === editId);
+                if (idx !== -1) {
+                    orders[idx] = { id: editId, tanggal, noOrder, modal, hargaJual, profit, sumber };
+                    if (window.CloudDB) window.CloudDB.saveOrder(orders[idx]);
+                    showToast(`Order ${noOrder} berhasil diperbarui!`, 'success');
+                }
+            } else {
+                // Mode Tambah Order Baru
+                const newOrder = {
+                    id: Date.now().toString(),
+                    tanggal,
+                    noOrder,
+                    modal,
+                    hargaJual,
+                    profit,
+                    sumber
+                };
+                orders.unshift(newOrder);
+                if (window.CloudDB) window.CloudDB.saveOrder(newOrder);
+                showToast(`Order ${noOrder} berhasil disimpan ke database!`, 'success');
+            }
+
+            saveOrders();
+            // Sinkronkan tahun pada grafik dengan tahun order yang baru diinput/diubah
+            if (tanggal && tanggal.length >= 4) {
+                ensureYearOptionExists(tanggal.slice(0, 4));
+                document.getElementById('chart-year-select').value = tanggal.slice(0, 4);
+                document.getElementById('rekap-year-select').value = tanggal.slice(0, 4);
+                document.getElementById('rekap-month-select').value = tanggal.slice(5, 7);
+            }
+            closeOrderModal();
+            renderAll();
+        }
+
+        function startEditOrder(id) {
+            const order = orders.find(o => o.id === id);
+            if (!order) return;
+
+            document.getElementById('edit-order-id').value = order.id;
+            document.getElementById('input-tanggal').value = order.tanggal;
+            document.getElementById('input-no-order').value = order.noOrder;
+            document.getElementById('input-modal').value = formatInputNumber(order.modal);
+            document.getElementById('input-harga-jual').value = formatInputNumber(order.hargaJual);
+
+            const radio = document.querySelector(`input[name="sumber-order"][value="${order.sumber}"]`);
+            if (radio) radio.checked = true;
+
+            // Ubah tampilan modal ke mode Edit
+            document.getElementById('form-title').textContent = `Edit Order: ${order.noOrder}`;
+            document.getElementById('form-subtitle').textContent = 'Perbarui rincian transaksi penjualan ini';
+            const modeIcon = document.getElementById('form-mode-icon');
+            modeIcon.className = 'w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center';
+            modeIcon.innerHTML = '<i data-lucide="pencil" class="w-4 h-4"></i>';
+
+            document.getElementById('btn-submit-text').textContent = 'Simpan Perubahan';
+            document.getElementById('btn-submit-order').classList.remove('bg-blue-600', 'hover:bg-blue-700', 'text-white');
+            document.getElementById('btn-submit-order').classList.add('bg-amber-500', 'hover:bg-amber-600', 'text-white');
+
+            checkDuplicateOrderLive();
+            updateLiveProfitPreview();
+            document.getElementById('order-form-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function resetFormToCreate() {
+            document.getElementById('edit-order-id').value = '';
+            document.getElementById('input-tanggal').value = getTodayISO();
+            document.getElementById('input-no-order').value = '';
+            checkDuplicateOrderLive();
+            document.getElementById('input-modal').value = '';
+            document.getElementById('input-harga-jual').value = '';
+            document.querySelector('input[name="sumber-order"][value="Tiktokshop"]').checked = true;
+
+            document.getElementById('form-title').textContent = 'Input Order Baru';
+            document.getElementById('form-subtitle').textContent = 'Profit otomatis dihitung dari Harga Jual - Modal';
+            const modeIcon = document.getElementById('form-mode-icon');
+            modeIcon.className = 'w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center';
+            modeIcon.innerHTML = '<i data-lucide="plus-circle" class="w-4 h-4"></i>';
+
+            document.getElementById('btn-submit-text').textContent = 'Simpan Order';
+            document.getElementById('btn-submit-order').classList.remove('bg-amber-500', 'hover:bg-amber-600');
+            document.getElementById('btn-submit-order').classList.add('bg-blue-600', 'hover:bg-blue-700', 'text-white');
+
+            updateLiveProfitPreview();
+        }
+
+        function promptDeleteOrder(id) {
+            const order = orders.find(o => o.id === id);
+            if (!order) return;
+            pendingDeleteType = 'order';
+            pendingDeleteId = id;
+            document.getElementById('delete-modal-desc').textContent = `Order "${order.noOrder}" senilai ${formatRupiah(order.hargaJual)} akan dihapus permanen.`;
+            document.getElementById('delete-confirm-modal').classList.remove('hidden');
+        }
+
+        function promptDeleteSchedule(id) {
+            const sched = schedules.find(s => s.id === id);
+            if (!sched) return;
+            pendingDeleteType = 'schedule';
+            pendingDeleteId = id;
+            document.getElementById('delete-modal-desc').textContent = `Jadwal teknisi untuk "${sched.customer}" (${formatDateSlash(sched.tanggal)}) akan dihapus permanen.`;
+            document.getElementById('delete-confirm-modal').classList.remove('hidden');
+        }
+
+        function closeDeleteModal() {
+            pendingDeleteId = null;
+            document.getElementById('delete-confirm-modal').classList.add('hidden');
+        }
+
+        document.getElementById('confirm-delete-btn').addEventListener('click', () => {
+            if (!pendingDeleteId) return;
+            const deletedId = pendingDeleteId;
+            if (pendingDeleteType === 'schedule') {
+                schedules = schedules.filter(s => s.id !== deletedId);
+                saveSchedules();
+                if (window.CloudDB) window.CloudDB.deleteSchedule(deletedId);
+                closeDeleteModal();
+                renderSchedulesList();
+                showToast('Jadwal teknisi berhasil dihapus.', 'info');
+                return;
+            }
+            orders = orders.filter(o => o.id !== deletedId);
+            saveOrders();
+            if (window.CloudDB) window.CloudDB.deleteOrder(deletedId);
+            if (document.getElementById('edit-order-id').value === deletedId) {
+                resetFormToCreate();
+            }
+            closeDeleteModal();
+            renderAll();
+            showToast('Data order berhasil dihapus dari database.', 'info');
+        });
+
+        // ==================== RENDER KPI HARI INI & DAFTAR TRANSAKSI ====================
+        function renderKPIs() {
+            const todayISO = getTodayISO();
+            const todaysOrders = orders.filter(o => o.tanggal === todayISO);
+
+            const totalOmzet = todaysOrders.reduce((sum, o) => sum + (Number(o.hargaJual) || 0), 0);
+            const totalModal = todaysOrders.reduce((sum, o) => sum + (Number(o.modal) || 0), 0);
+            const totalProfit = totalOmzet - totalModal;
+            const avgMargin = totalOmzet > 0 ? ((totalProfit / totalOmzet) * 100).toFixed(1) : '0.0';
+
+            const dateBadgeEl = document.getElementById('kpi-today-date-badge');
+            if (dateBadgeEl) dateBadgeEl.textContent = formatDateSlash(todayISO);
+
+            document.getElementById('kpi-total-profit').textContent = formatRupiah(totalProfit);
+            document.getElementById('kpi-total-omzet').textContent = formatRupiah(totalOmzet);
+            document.getElementById('kpi-total-modal').textContent = formatRupiah(totalModal);
+            document.getElementById('kpi-total-orders').textContent = `${todaysOrders.length} Order`;
+            document.getElementById('kpi-avg-margin').textContent = `Margin ${avgMargin}%`;
+
+            // Ubah warna kartu KPI jika profit hari ini negatif
+            const kpiCard = document.getElementById('kpi-profit-card');
+            if (totalProfit < 0) {
+                kpiCard.className = 'bg-gradient-to-br from-rose-600 via-rose-700 to-red-800 rounded-3xl p-5 text-white border border-rose-400/30 shadow-lg shadow-rose-900/15 relative overflow-hidden';
+            } else {
+                kpiCard.className = 'bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 rounded-3xl p-5 text-white border border-blue-400/30 shadow-xl shadow-blue-900/20 relative overflow-hidden';
+            }
+        }
+
+        // ==================== GRAFIK PENJUALAN TAHUNAN (CHART.JS) ====================
+        function ensureYearOptionExists(yearStr) {
+            const selectIds = ['chart-year-select', 'rekap-year-select'];
+            selectIds.forEach(id => {
+                const selectEl = document.getElementById(id);
+                if (!selectEl) return;
+                const exists = Array.from(selectEl.options).some(opt => opt.value === yearStr);
+                if (!exists && /^\d{4}$/.test(yearStr)) {
+                    const opt = document.createElement('option');
+                    opt.value = yearStr;
+                    opt.textContent = yearStr;
+                    selectEl.appendChild(opt);
+                    // Urutkan opsi tahun secara menaik
+                    const sorted = Array.from(selectEl.options).sort((a, b) => a.value.localeCompare(b.value));
+                    selectEl.innerHTML = '';
+                    sorted.forEach(o => selectEl.appendChild(o));
+                }
+            });
+        }
+
+        function syncYearSelectorOptions() {
+            const currentYear = getTodayISO().slice(0, 4);
+            ensureYearOptionExists(currentYear);
+            orders.forEach(o => {
+                if (o.tanggal && o.tanggal.length >= 4) {
+                    ensureYearOptionExists(o.tanggal.slice(0, 4));
+                }
+            });
+        }
+
+        function formatCompactRupiah(val) {
+            const abs = Math.abs(val);
+            const sign = val < 0 ? '-' : '';
+            if (abs >= 1000000000) return `${sign}Rp ${(abs / 1000000000).toFixed(1).replace('.0', '')}M`;
+            if (abs >= 1000000) return `${sign}Rp ${(abs / 1000000).toFixed(1).replace('.0', '')}jt`;
+            if (abs >= 1000) return `${sign}Rp ${Math.round(abs / 1000)}rb`;
+            return `${sign}Rp ${abs}`;
+        }
+
+        function renderAnnualChart() {
+            const canvas = document.getElementById('annual-sales-chart');
+            if (!canvas || typeof Chart === 'undefined') return;
+
+            syncYearSelectorOptions();
+            const selectEl = document.getElementById('chart-year-select');
+            const selectedYear = selectEl.value || getTodayISO().slice(0, 4);
+
+            const bulanLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const monthlyOmzet = new Array(12).fill(0);
+            const monthlyProfit = new Array(12).fill(0);
+
+            orders.forEach(order => {
+                if (!order.tanggal || !order.tanggal.startsWith(selectedYear + '-')) return;
+                const monthIdx = parseInt(order.tanggal.slice(5, 7), 10) - 1;
+                if (monthIdx >= 0 && monthIdx < 12) {
+                    monthlyOmzet[monthIdx] += Number(order.hargaJual) || 0;
+                    monthlyProfit[monthIdx] += Number(order.profit) || 0;
+                }
+            });
+
+            // Update ringkasan angka pada kartu grafik tahunan
+            const yearOmzetTotal = monthlyOmzet.reduce((a, b) => a + b, 0);
+            const yearProfitTotal = monthlyProfit.reduce((a, b) => a + b, 0);
+            document.getElementById('chart-year-label-1').textContent = selectedYear;
+            document.getElementById('chart-year-label-2').textContent = selectedYear;
+            document.getElementById('chart-year-omzet').textContent = formatRupiah(yearOmzetTotal);
+            const yearProfitEl = document.getElementById('chart-year-profit');
+            yearProfitEl.textContent = formatRupiah(yearProfitTotal);
+            yearProfitEl.className = `text-xs font-extrabold tabular-nums ${yearProfitTotal < 0 ? 'text-rose-600' : 'text-blue-600'}`;
+
+            if (annualChartInstance) {
+                annualChartInstance.destroy();
+            }
+
+            const ctx = canvas.getContext('2d');
+            annualChartInstance = new Chart(ctx, {
+                data: {
+                    labels: bulanLabels,
+                    datasets: [
+                        {
+                            type: 'line',
+                            label: 'Profit Bersih',
+                            data: monthlyProfit,
+                            borderColor: '#0284c7',
+                            backgroundColor: '#0284c7',
+                            borderWidth: 2.5,
+                            pointRadius: 3,
+                            pointHoverRadius: 5,
+                            pointBackgroundColor: '#ffffff',
+                            pointBorderColor: '#0284c7',
+                            pointBorderWidth: 2,
+                            tension: 0.35,
+                            order: 1
+                        },
+                        {
+                            type: 'bar',
+                            label: 'Omzet (Harga Jual)',
+                            data: monthlyOmzet,
+                            backgroundColor: 'rgba(30, 58, 138, 0.88)',
+                            hoverBackgroundColor: '#1d4ed8',
+                            borderRadius: 6,
+                            borderSkipped: false,
+                            maxBarThickness: 18,
+                            order: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            titleFont: { family: '"Plus Jakarta Sans", sans-serif', size: 12, weight: '700' },
+                            bodyFont: { family: '"Plus Jakarta Sans", sans-serif', size: 11, weight: '600' },
+                            padding: 10,
+                            cornerRadius: 12,
+                            callbacks: {
+                                title: function(items) {
+                                    return `${items[0].label} ${selectedYear}`;
+                                },
+                                label: function(context) {
+                                    return ` ${context.dataset.label}: ${formatRupiah(context.parsed.y)}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                display: false
+                            },
+                            border: {
+                                display: false
+                            },
+                            ticks: {
+                                font: { family: '"Plus Jakarta Sans", sans-serif', size: 10, weight: '700' },
+                                color: '#64748b',
+                                maxRotation: 0,
+                                autoSkip: false
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            border: {
+                                display: false
+                            },
+                            grid: {
+                                color: '#f1f5f9',
+                                drawTicks: false
+                            },
+                            ticks: {
+                                font: { family: '"Plus Jakarta Sans", sans-serif', size: 10, weight: '600' },
+                                color: '#94a3b8',
+                                maxTicksLimit: 5,
+                                callback: function(value) {
+                                    return formatCompactRupiah(value);
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function setSourceFilter(source) {
+            activeSourceFilter = source;
+            document.querySelectorAll('.filter-chip').forEach(btn => {
+                const isActive = btn.dataset.filter === source;
+                if (isActive) {
+                    btn.className = 'filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-blue-600 text-white border border-blue-600 whitespace-nowrap transition';
+                } else {
+                    btn.className = 'filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap transition';
+                }
+            });
+            renderOrdersList();
+        }
+
+        function getSourceBadgeHTML(sumber) {
+            switch (sumber) {
+                case 'Tiktokshop':
+                    return `<span class="inline-flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-slate-900 text-pink-400 border border-slate-800">Tiktokshop</span>`;
+                case 'Shopee':
+                    return `<span class="inline-flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-600 border border-orange-200">Shopee</span>`;
+                case 'Invoice':
+                    return `<span class="inline-flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-600 border border-blue-200">Invoice</span>`;
+                default:
+                    return `<span class="inline-flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">Lainnya</span>`;
+            }
+        }
+
+        function renderOrdersList() {
+            const container = document.getElementById('orders-list-container');
+            const searchQuery = document.getElementById('search-input').value.trim().toLowerCase();
+
+            const filtered = orders.filter(order => {
+                const matchSource = activeSourceFilter === 'Semua' || order.sumber === activeSourceFilter;
+                const matchSearch = order.noOrder.toLowerCase().includes(searchQuery) ||
+                                    order.tanggal.includes(searchQuery) ||
+                                    formatDateIndo(order.tanggal).toLowerCase().includes(searchQuery);
+                return matchSource && matchSearch;
+            });
+
+            document.getElementById('filtered-count-badge').textContent = `${filtered.length} data`;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-8 text-center border border-slate-200/80">
+                        <div class="w-11 h-11 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-2.5">
+                            <i data-lucide="inbox" class="w-5 h-5"></i>
+                        </div>
+                        <p class="text-xs font-bold text-slate-700">Belum ada data order ditemukan</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Silakan tambah order baru melalui tombol + Order di bawah.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = filtered.map(order => {
+                const isProfit = order.profit >= 0;
+                const profitColor = isProfit ? 'text-blue-700 bg-blue-50 border-blue-200/80' : 'text-rose-700 bg-rose-50 border-rose-200/80';
+                const profitPrefix = order.profit > 0 ? '+' : '';
+
+                return `
+                    <div class="w-full bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-2xs hover:border-slate-300 transition fade-slide-up">
+                        <!-- Baris 1: No. Order & Tanggal (DD/MM/YYYY) -->
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-extrabold text-slate-900 tracking-tight truncate">${order.noOrder}</span>
+                            <span class="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">${formatDateSlash(order.tanggal)}</span>
+                        </div>
+
+                        <!-- Baris 2: Badge Sumber & Tombol Share WA, Edit, Hapus -->
+                        <div class="flex items-center justify-between gap-2 mt-2">
+                            <div>
+                                ${getSourceBadgeHTML(order.sumber)}
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button type="button" onclick="shareOrderToWA('${order.id}')" class="p-1.5 rounded-lg text-[#25D366] bg-[#25D366]/10 hover:bg-[#25D366] hover:text-white transition" title="Share ke WhatsApp">
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3.5 h-3.5">
+                                        <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.758.459 3.475 1.331 4.988L2 22l5.182-1.359a9.927 9.927 0 0 0 4.849 1.261h.004c5.515 0 9.968-4.453 9.968-9.969 0-2.663-1.037-5.166-2.92-7.049A9.903 9.903 0 0 0 12.031 2zm5.821 14.28c-.244.688-1.418 1.316-1.969 1.398-.503.075-1.139.107-1.838-.115-.424-.135-.968-.316-1.666-.618-2.931-1.266-4.845-4.219-4.991-4.414-.146-.195-1.191-1.584-1.191-3.021 0-1.438.753-2.145 1.02-2.438.268-.293.584-.366.779-.366.195 0 .39.002.561.01.18.009.421-.068.659.503.244.585.829 2.023.902 2.17.073.146.122.317.024.512-.097.195-.146.317-.292.488-.146.17-.307.38-.439.512-.146.146-.299.305-.128.598.17.292.757 1.249 1.625 2.023 1.117.996 2.059 1.305 2.351 1.451.293.146.463.122.634-.073.17-.195.731-.853.926-1.146.195-.293.39-.244.658-.146.268.097 1.706.805 1.999.951.292.146.487.219.56.341.074.122.074.707-.17 1.395z"/>
+                                    </svg>
+                                </button>
+                                <button type="button" onclick="startEditOrder('${order.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition" title="Edit Order">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button type="button" onclick="promptDeleteOrder('${order.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Hapus Order">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Baris 3: Rincian Modal, Harga Jual & Highlight Profit -->
+                        <div class="grid grid-cols-3 gap-2 mt-3 pt-2.5 border-t border-slate-100 items-center">
+                            <div class="min-w-0">
+                                <span class="text-[10px] text-slate-400 block">Modal</span>
+                                <span class="text-xs font-semibold text-slate-600 tabular-nums whitespace-nowrap block truncate">${formatRupiah(order.modal)}</span>
+                            </div>
+                            <div class="min-w-0">
+                                <span class="text-[10px] text-slate-400 block">Harga Jual</span>
+                                <span class="text-xs font-bold text-slate-900 tabular-nums whitespace-nowrap block truncate">${formatRupiah(order.hargaJual)}</span>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-[10px] text-slate-400 block mb-0.5">Profit</span>
+                                <span class="inline-block text-xs font-extrabold tabular-nums whitespace-nowrap px-2 py-0.5 rounded-lg border ${profitColor}">
+                                    ${profitPrefix}${formatRupiah(order.profit)}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function renderAll() {
+            renderKPIs();
+            renderAnnualChart();
+            renderOrdersList();
+            renderRekapPage();
+            renderSchedulesList();
+        }
+
+        // ==================== HALAMAN REKAP PENJUALAN BULANAN ====================
+        function renderRekapPage() {
+            const monthSelect = document.getElementById('rekap-month-select');
+            const yearSelect = document.getElementById('rekap-year-select');
+            if (!monthSelect || !yearSelect) return;
+
+            syncYearSelectorOptions();
+            const selectedMonth = monthSelect.value || getTodayISO().slice(5, 7);
+            const selectedYear = yearSelect.value || getTodayISO().slice(0, 4);
+            const yearMonthPrefix = `${selectedYear}-${selectedMonth}`;
+
+            const bulanFull = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            const bulanShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const monthIndex = Math.max(0, Math.min(11, parseInt(selectedMonth, 10) - 1));
+
+            document.getElementById('rekap-period-heading').textContent = `${bulanFull[monthIndex]} ${selectedYear}`;
+
+            const monthlyOrders = orders.filter(o => o.tanggal && o.tanggal.startsWith(yearMonthPrefix));
+            const totalOmzet = monthlyOrders.reduce((sum, o) => sum + (Number(o.hargaJual) || 0), 0);
+            const totalProfit = monthlyOrders.reduce((sum, o) => sum + (Number(o.profit) || 0), 0);
+
+            document.getElementById('rekap-monthly-omzet').textContent = formatRupiah(totalOmzet);
+            document.getElementById('rekap-monthly-count').textContent = `${monthlyOrders.length} Order`;
+            const profitEl = document.getElementById('rekap-monthly-profit');
+            profitEl.textContent = formatRupiah(totalProfit);
+            profitEl.className = `text-sm font-extrabold tabular-nums block truncate ${totalProfit < 0 ? 'text-rose-600' : 'text-blue-600'}`;
+
+            const dailyListEl = document.getElementById('rekap-daily-list');
+            if (monthlyOrders.length === 0) {
+                dailyListEl.innerHTML = `
+                    <div class="py-8 text-center">
+                        <p class="text-xs font-bold text-slate-600">Belum ada transaksi di ${bulanFull[monthIndex]} ${selectedYear}</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Pilih bulan atau tahun lain, atau tambah order baru.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // Kelompokkan transaksi per tanggal
+            const groupedByDate = {};
+            monthlyOrders.forEach(o => {
+                if (!groupedByDate[o.tanggal]) {
+                    groupedByDate[o.tanggal] = { tanggal: o.tanggal, count: 0, omzet: 0, profit: 0 };
+                }
+                groupedByDate[o.tanggal].count += 1;
+                groupedByDate[o.tanggal].omzet += Number(o.hargaJual) || 0;
+                groupedByDate[o.tanggal].profit += Number(o.profit) || 0;
+            });
+
+            const sortedDates = Object.values(groupedByDate).sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+            dailyListEl.innerHTML = sortedDates.map(item => {
+                const dayNum = parseInt(item.tanggal.slice(8, 10), 10);
+                const mIdx = parseInt(item.tanggal.slice(5, 7), 10) - 1;
+                const dateLabel = `${dayNum} ${bulanShort[mIdx]}`;
+                const profitColor = item.profit < 0 ? 'text-rose-600' : 'text-blue-600';
+
+                return `
+                    <div class="py-3 flex items-center justify-between gap-3">
+                        <div>
+                            <span class="text-xs sm:text-sm font-extrabold text-slate-900 block">${dateLabel}</span>
+                            <span class="text-[11px] font-medium text-slate-500">${item.count} order</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs sm:text-sm font-extrabold text-slate-900 tabular-nums block">${formatRupiah(item.omzet)}</span>
+                            <span class="text-[11px] font-bold ${profitColor} tabular-nums block">Profit ${formatRupiah(item.profit)}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== FITUR INPUT & REKAP JADWAL TEKNISI ====================
+        function openScheduleModal() {
+            document.getElementById('edit-sched-id').value = '';
+            document.getElementById('sched-tanggal').value = getTodayISO();
+            document.getElementById('sched-jam').value = '09:00';
+            document.getElementById('sched-customer').value = '';
+            document.getElementById('sched-wa').value = '';
+            document.getElementById('sched-alamat').value = '';
+            const defaultAgenda = document.querySelector('input[name="sched-agenda"][value="Pemasangan Smartlock"]');
+            if (defaultAgenda) defaultAgenda.checked = true;
+
+            document.getElementById('sched-form-title').textContent = 'Input Jadwal Teknisi';
+            document.getElementById('sched-submit-text').textContent = 'Simpan Jadwal';
+            document.getElementById('schedule-form-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeScheduleModal() {
+            document.getElementById('schedule-form-modal').classList.add('hidden');
+        }
+
+        function handleScheduleSubmit(e) {
+            e.preventDefault();
+            const editId = document.getElementById('edit-sched-id').value;
+            const tanggal = document.getElementById('sched-tanggal').value;
+            const jam = document.getElementById('sched-jam').value;
+            const customer = document.getElementById('sched-customer').value.trim();
+            const noWa = document.getElementById('sched-wa').value.trim();
+            const alamat = document.getElementById('sched-alamat').value.trim();
+            const agenda = document.querySelector('input[name="sched-agenda"]:checked')?.value || 'Pemasangan Smartlock';
+
+            if (!customer || !noWa || !alamat) {
+                showToast('Lengkapi Nama Customer, No. WA, dan Alamat!', 'error');
+                return;
+            }
+
+            if (editId) {
+                const idx = schedules.findIndex(s => s.id === editId);
+                if (idx !== -1) {
+                    schedules[idx] = { ...schedules[idx], tanggal, jam, customer, noWa, alamat, agenda };
+                    if (window.CloudDB) window.CloudDB.saveSchedule(schedules[idx]);
+                    showToast(`Jadwal ${customer} berhasil diperbarui!`, 'success');
+                }
+            } else {
+                const newSched = {
+                    id: 'SCH-' + Date.now().toString(),
+                    tanggal,
+                    jam,
+                    customer,
+                    noWa,
+                    alamat,
+                    agenda,
+                    status: 'Terjadwal'
+                };
+                schedules.unshift(newSched);
+                if (window.CloudDB) window.CloudDB.saveSchedule(newSched);
+                showToast(`Jadwal teknisi untuk ${customer} tersimpan!`, 'success');
+            }
+
+            saveSchedules();
+            closeScheduleModal();
+            renderSchedulesList();
+        }
+
+        function startEditSchedule(id) {
+            const sched = schedules.find(s => s.id === id);
+            if (!sched) return;
+
+            document.getElementById('edit-sched-id').value = sched.id;
+            document.getElementById('sched-tanggal').value = sched.tanggal;
+            document.getElementById('sched-jam').value = sched.jam;
+            document.getElementById('sched-customer').value = sched.customer;
+            document.getElementById('sched-wa').value = sched.noWa;
+            document.getElementById('sched-alamat').value = sched.alamat;
+
+            const radio = document.querySelector(`input[name="sched-agenda"][value="${sched.agenda}"]`);
+            if (radio) radio.checked = true;
+
+            document.getElementById('sched-form-title').textContent = 'Edit Jadwal Teknisi';
+            document.getElementById('sched-submit-text').textContent = 'Simpan Perubahan';
+            document.getElementById('schedule-form-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function toggleScheduleStatus(id) {
+            const idx = schedules.findIndex(s => s.id === id);
+            if (idx === -1) return;
+            schedules[idx].status = schedules[idx].status === 'Selesai' ? 'Terjadwal' : 'Selesai';
+            saveSchedules();
+            if (window.CloudDB) window.CloudDB.saveSchedule(schedules[idx]);
+            renderSchedulesList();
+            showToast(`Status jadwal diubah menjadi ${schedules[idx].status}`, 'success');
+        }
+
+        function setScheduleFilter(status) {
+            activeScheduleFilter = status;
+            document.querySelectorAll('.sched-filter-chip').forEach(btn => {
+                const isActive = btn.dataset.schedFilter === status;
+                btn.className = isActive
+                    ? 'sched-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-blue-600 text-white border border-blue-600 whitespace-nowrap transition'
+                    : 'sched-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap transition';
+            });
+            renderSchedulesList();
+        }
+
+        function formatWaPhone(phone) {
+            let digits = (phone || '').replace(/[^0-9]/g, '');
+            if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+            return digits;
+        }
+
+        function getAgendaBadgeHTML(agenda) {
+            switch (agenda) {
+                case 'Pemasangan Smartlock':
+                    return `<span class="inline-flex items-center text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">${agenda}</span>`;
+                case 'Pemasangan Access Door Lock':
+                    return `<span class="inline-flex items-center text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">${agenda}</span>`;
+                case 'Service On Site':
+                    return `<span class="inline-flex items-center text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">${agenda}</span>`;
+                default:
+                    return `<span class="inline-flex items-center text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">${agenda}</span>`;
+            }
+        }
+
+        function renderSchedulesList() {
+            const container = document.getElementById('schedules-list-container');
+            if (!container) return;
+
+            const totalCount = schedules.length;
+            const doneCount = schedules.filter(s => s.status === 'Selesai').length;
+            const pendingCount = totalCount - doneCount;
+
+            document.getElementById('sched-kpi-total').textContent = totalCount;
+            document.getElementById('sched-kpi-pending').textContent = pendingCount;
+            document.getElementById('sched-kpi-done').textContent = doneCount;
+
+            const query = (document.getElementById('sched-search-input')?.value || '').trim().toLowerCase();
+            const filtered = schedules
+                .filter(s => {
+                    const matchStatus = activeScheduleFilter === 'Semua' || s.status === activeScheduleFilter;
+                    const matchQuery = !query ||
+                        s.customer.toLowerCase().includes(query) ||
+                        s.alamat.toLowerCase().includes(query) ||
+                        s.agenda.toLowerCase().includes(query) ||
+                        s.noWa.includes(query);
+                    return matchStatus && matchQuery;
+                })
+                .sort((a, b) => `${b.tanggal} ${b.jam}`.localeCompare(`${a.tanggal} ${a.jam}`));
+
+            document.getElementById('sched-count-badge').textContent = `${filtered.length} jadwal`;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-8 text-center border border-slate-200/80">
+                        <div class="w-11 h-11 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-2.5">
+                            <i data-lucide="calendar-off" class="w-5 h-5"></i>
+                        </div>
+                        <p class="text-xs font-bold text-slate-700">Belum ada jadwal teknisi ditemukan</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Ketuk tombol "Input Jadwal" untuk menambahkan jadwal baru.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = filtered.map(sched => {
+                const isDone = sched.status === 'Selesai';
+
+                return `
+                    <div class="w-full bg-white rounded-2xl p-3.5 border ${isDone ? 'border-blue-300 bg-blue-50/20' : 'border-slate-200/80'} shadow-2xs fade-slide-up">
+                        <!-- Baris 1: Tanggal & Jam + Status -->
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 tabular-nums">
+                                <i data-lucide="calendar" class="w-3.5 h-3.5 text-blue-600"></i>
+                                <span>${formatDateSlash(sched.tanggal)}</span>
+                                <span class="text-slate-300">•</span>
+                                <i data-lucide="clock" class="w-3.5 h-3.5 text-slate-400"></i>
+                                <span>${sched.jam} WIB</span>
+                            </div>
+                            <button type="button" onclick="toggleScheduleStatus('${sched.id}')" class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border transition ${isDone ? 'bg-blue-600 text-white border-blue-600' : 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100'}" title="Ketuk untuk ubah status">
+                                ${isDone ? '✓ Selesai' : '• Terjadwal'}
+                            </button>
+                        </div>
+
+                        <!-- Baris 2: Nama Customer & No. WA -->
+                        <div class="mt-2">
+                            <h4 class="text-sm font-extrabold text-slate-900 leading-snug">${sched.customer}</h4>
+                            <p class="text-[11px] font-semibold text-slate-500 tabular-nums mt-0.5 flex items-center gap-1">
+                                <i data-lucide="phone" class="w-3 h-3 text-slate-400"></i>
+                                <span>${sched.noWa}</span>
+                            </p>
+                        </div>
+
+                        <!-- Baris 3: Alamat -->
+                        <div class="mt-2 bg-slate-50 rounded-xl p-2.5 border border-slate-200/60 flex items-start gap-2">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5"></i>
+                            <p class="text-[11px] font-medium text-slate-600 leading-relaxed">${sched.alamat}</p>
+                        </div>
+
+                        <!-- Baris 4: Agenda & Tombol Aksi -->
+                        <div class="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-slate-100">
+                            <div class="min-w-0">
+                                ${getAgendaBadgeHTML(sched.agenda)}
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button type="button" onclick="shareScheduleToWA('${sched.id}')" class="p-1.5 rounded-lg text-[#25D366] bg-[#25D366]/10 hover:bg-[#25D366] hover:text-white transition" title="Share Jadwal ke WhatsApp">
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3.5 h-3.5">
+                                        <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.758.459 3.475 1.331 4.988L2 22l5.182-1.359a9.927 9.927 0 0 0 4.849 1.261h.004c5.515 0 9.968-4.453 9.968-9.969 0-2.663-1.037-5.166-2.92-7.049A9.903 9.903 0 0 0 12.031 2zm5.821 14.28c-.244.688-1.418 1.316-1.969 1.398-.503.075-1.139.107-1.838-.115-.424-.135-.968-.316-1.666-.618-2.931-1.266-4.845-4.219-4.991-4.414-.146-.195-1.191-1.584-1.191-3.021 0-1.438.753-2.145 1.02-2.438.268-.293.584-.366.779-.366.195 0 .39.002.561.01.18.009.421-.068.659.503.244.585.829 2.023.902 2.17.073.146.122.317.024.512-.097.195-.146.317-.292.488-.146.17-.307.38-.439.512-.146.146-.299.305-.128.598.17.292.757 1.249 1.625 2.023 1.117.996 2.059 1.305 2.351 1.451.293.146.463.122.634-.073.17-.195.731-.853.926-1.146.195-.293.39-.244.658-.146.268.097 1.706.805 1.999.951.292.146.487.219.56.341.074.122.074.707-.17 1.395z"/>
+                                    </svg>
+                                </button>
+                                <button type="button" onclick="startEditSchedule('${sched.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition" title="Edit Jadwal">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button type="button" onclick="promptDeleteSchedule('${sched.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Hapus Jadwal">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // ==================== SHARE JADWAL TEKNISI KE WHATSAPP ====================
+        function shareScheduleToWA(id) {
+            const sched = schedules.find(s => s.id === id);
+            if (!sched) return;
+
+            const pesan = [
+                `🛠️ *Jadwal Teknisi HOME SECURE*`,
+                `*Tanggal:* ${formatDateSlash(sched.tanggal)}`,
+                `*Jam:* ${sched.jam} WIB`,
+                `*Customer:* ${sched.customer}`,
+                `*No. WA:* ${sched.noWa}`,
+                `*Agenda:* ${sched.agenda}`,
+                `*Alamat:* ${sched.alamat}`,
+                `*Status:* ${sched.status}`
+            ].join('\n');
+
+            const waUrl = `https://wa.me/?text=${encodeURIComponent(pesan)}`;
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+            showToast(`Membuka WhatsApp untuk share jadwal ${sched.customer}...`, 'success');
+        }
+
+        // ==================== SHARE ORDER KE WHATSAPP ====================
+        function shareOrderToWA(id) {
+            const order = orders.find(o => o.id === id);
+            if (!order) return;
+
+            const pesan = [
+                `🛒 *Orderan Baru*`,
+                `*No Pesanan:* ${order.noOrder}`,
+                `*Tanggal:* ${formatDateSlash(order.tanggal)}`,
+                `*Modal:* ${formatRupiahWA(order.modal)}`,
+                `*Harga Jual:* ${formatRupiahWA(order.hargaJual)}`,
+                `*Profit:* ${formatRupiahWA(order.profit)}`
+            ].join('\n');
+
+            const waUrl = `https://wa.me/?text=${encodeURIComponent(pesan)}`;
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+            showToast(`Membuka WhatsApp untuk order ${order.noOrder}...`, 'success');
+        }
+
+        // ==================== EXPORT KE CSV / EXCEL ====================
+        function exportToCSV() {
+            if (orders.length === 0) {
+                showToast('Belum ada data penjualan untuk di-export.', 'error');
+                return;
+            }
+
+            const headers = ['Tanggal', 'No. Order', 'Sumber', 'Modal (Rp)', 'Harga Jual (Rp)', 'Profit (Rp)'];
+            const rows = orders.map(o => [
+                o.tanggal,
+                `"${o.noOrder.replace(/"/g, '""')}"`,
+                o.sumber,
+                o.modal,
+                o.hargaJual,
+                o.profit
+            ]);
+
+            // Tambahkan baris total di bagian paling bawah CSV
+            const totalModal = orders.reduce((s, o) => s + o.modal, 0);
+            const totalJual = orders.reduce((s, o) => s + o.hargaJual, 0);
+            const totalProfit = orders.reduce((s, o) => s + o.profit, 0);
+            rows.push(['TOTAL', '', '', totalModal, totalJual, totalProfit]);
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `Laporan_Penjualan_${getTodayISO()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('Laporan penjualan (.CSV) berhasil diunduh!', 'success');
+        }
+
+        // ==================== TOAST NOTIFICATION ====================
+        function showToast(message, type = 'success') {
+            const box = document.getElementById('toast-box');
+            const toast = document.createElement('div');
+            const bg = type === 'error' ? 'bg-rose-600' : type === 'info' ? 'bg-slate-800' : 'bg-blue-700';
+            const icon = type === 'error' ? 'alert-circle' : type === 'info' ? 'info' : 'check-circle-2';
+
+            toast.className = `${bg} text-white text-xs font-bold px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2 fade-slide-up`;
+            toast.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+            box.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                toast.style.transition = 'all 0.2s ease';
+                setTimeout(() => toast.remove(), 200);
+            }, 2600);
+        }
+
+        // ==================== INISIALISASI APLIKASI ====================
+        window.addEventListener('DOMContentLoaded', async () => {
+            // Daftarkan Web App Manifest dinamis agar bisa di-"Add to Home Screen" di Browser HP
+            try {
+                const manifestData = {
+                    name: 'HOME SECURE - Aplikasi Penjualan',
+                    short_name: 'HOME SECURE',
+                    start_url: '.',
+                    display: 'standalone',
+                    background_color: '#f8fafc',
+                    theme_color: '#1e3a8a'
+                };
+                const manifestBlob = new Blob([JSON.stringify(manifestData)], { type: 'application/manifest+json' });
+                const manifestLink = document.createElement('link');
+                manifestLink.rel = 'manifest';
+                manifestLink.href = URL.createObjectURL(manifestBlob);
+                document.head.appendChild(manifestLink);
+            } catch (e) {}
+
+            const today = getTodayISO();
+            document.getElementById('input-tanggal').value = today;
+            loadOrders();
+            loadSchedules();
+            syncYearSelectorOptions();
+            document.getElementById('chart-year-select').value = today.slice(0, 4);
+            document.getElementById('rekap-year-select').value = today.slice(0, 4);
+            document.getElementById('rekap-month-select').value = today.slice(5, 7);
+            renderAll();
+            lucide.createIcons();
+
+            window.onSchedulesSynced = (cloudSchedules) => {
+                if (cloudSchedules.length > 0) {
+                    schedules = cloudSchedules;
+                    saveSchedules();
+                    renderSchedulesList();
+                }
+            };
+
+            // Aktifkan sinkronisasi database cloud real-time jika tersedia
+            if (window.CloudDB) {
+                await window.CloudDB.init(async (cloudOrders) => {
+                    if (cloudOrders.length === 0 && orders.length > 0) {
+                        // Unggah data awal ke cloud saat pertama kali terhubung
+                        for (const item of orders) {
+                            await window.CloudDB.saveOrder(item);
+                        }
+                    } else if (cloudOrders.length > 0) {
+                        orders = cloudOrders;
+                        saveOrders();
+                        renderAll();
+                    }
+                    for (const s of schedules) {
+                        await window.CloudDB.saveSchedule(s);
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>
