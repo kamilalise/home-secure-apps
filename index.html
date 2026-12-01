@@ -384,6 +384,7 @@
                     </div>
                 </div>
 
+                <!-- Kartu-Kartu Ringkasan Rekap Bulanan -->
                 <div class="grid grid-cols-1 gap-2.5">
                     <div class="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-2xs flex items-center gap-3.5">
                         <div class="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200/70 text-blue-600 flex items-center justify-center shrink-0">
@@ -417,6 +418,37 @@
                         </div>
                     </div>
 
+                    <!-- Kartu Ringkasan Status Order Bulanan: PROSES vs SELESAI -->
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="bg-amber-50/70 rounded-2xl p-3.5 border border-amber-200/90 shadow-2xs space-y-2">
+                            <div class="flex items-center gap-1.5">
+                                <div class="w-6 h-6 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
+                                    <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                                </div>
+                                <span class="text-[10px] font-black text-amber-800 uppercase tracking-wide">PROSES</span>
+                            </div>
+                            <span id="rekap-monthly-proses" class="text-sm sm:text-base font-extrabold text-slate-900 tabular-nums block truncate">Rp 0</span>
+                            <div class="flex items-center justify-between pt-1.5 border-t border-amber-200/80 text-[10px]">
+                                <span class="text-amber-700 font-medium">Uang di luar</span>
+                                <span id="rekap-monthly-proses-count" class="font-extrabold text-amber-800 bg-white/90 px-2 py-0.5 rounded-full tabular-nums">0 Order</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-emerald-50/70 rounded-2xl p-3.5 border border-emerald-200/90 shadow-2xs space-y-2">
+                            <div class="flex items-center gap-1.5">
+                                <div class="w-6 h-6 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                                </div>
+                                <span class="text-[10px] font-black text-emerald-800 uppercase tracking-wide">SELESAI</span>
+                            </div>
+                            <span id="rekap-monthly-selesai" class="text-sm sm:text-base font-extrabold text-slate-900 tabular-nums block truncate">Rp 0</span>
+                            <div class="flex items-center justify-between pt-1.5 border-t border-emerald-200/80 text-[10px]">
+                                <span class="text-emerald-700 font-medium">Sudah cair</span>
+                                <span id="rekap-monthly-selesai-count" class="font-extrabold text-emerald-800 bg-white/90 px-2 py-0.5 rounded-full tabular-nums">0 Order</span>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="bg-gradient-to-r from-sky-50 to-blue-50/80 rounded-2xl p-3.5 border border-blue-200/90 shadow-2xs flex items-center justify-between gap-3">
                         <div class="flex items-center gap-3 min-w-0">
                             <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
@@ -431,18 +463,19 @@
                     </div>
                 </div>
 
-                <div class="bg-white rounded-3xl p-4 border border-slate-200/90 shadow-2xs">
-                    <div class="flex items-center justify-between pb-3 mb-2 border-b border-slate-100">
+                <!-- Rincian Harian Berbentuk Kartu -->
+                <div class="space-y-2.5">
+                    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-2xs flex items-center justify-between">
                         <div>
                             <span class="text-[10px] font-extrabold text-blue-600 uppercase tracking-widest block">RINCIAN HARIAN</span>
                             <h3 id="rekap-period-heading" class="text-sm font-extrabold text-slate-900 mt-0.5">Desember 2026</h3>
                         </div>
-                        <div class="w-8 h-8 rounded-xl bg-slate-50 border border-slate-200/70 text-slate-500 flex items-center justify-center">
+                        <div class="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200/70 text-blue-600 flex items-center justify-center">
                             <i data-lucide="bar-chart-2" class="w-4 h-4"></i>
                         </div>
                     </div>
 
-                    <div id="rekap-daily-list" class="divide-y divide-slate-100">
+                    <div id="rekap-daily-list" class="grid grid-cols-1 gap-2.5">
                     </div>
                 </div>
             </section>
@@ -483,7 +516,7 @@
 
                     <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                         <button type="button" onclick="setScheduleFilter('Semua')" data-sched-filter="Semua" class="sched-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-blue-600 text-white border border-blue-600 whitespace-nowrap transition">Semua</button>
-                        <button type="button" onclick="setScheduleFilter('Terjadwal')" data-sched-filter="Terjadwal" class="sched-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap transition">Terjadwal</button>
+                        <button type="button" onclick="setScheduleFilter('Proses')" data-sched-filter="Proses" class="sched-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap transition">Proses</button>
                         <button type="button" onclick="setScheduleFilter('Selesai')" data-sched-filter="Selesai" class="sched-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap transition">Selesai</button>
                     </div>
                 </div>
@@ -732,27 +765,46 @@
                         <label class="block text-xs font-bold text-slate-700 mb-1.5">Sumber Order</label>
                         <div class="grid grid-cols-4 gap-2">
                             <label class="cursor-pointer">
-                                <input type="radio" name="sumber-order" value="Tiktokshop" checked class="peer sr-only">
+                                <input type="radio" name="sumber-order" value="Tiktokshop" checked onchange="syncOrderStatusLabels()" class="peer sr-only">
                                 <div class="text-center py-2 px-1 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-slate-900 peer-checked:text-pink-400 peer-checked:border-slate-900 transition">
                                     Tiktokshop
                                 </div>
                             </label>
                             <label class="cursor-pointer">
-                                <input type="radio" name="sumber-order" value="Shopee" class="peer sr-only">
+                                <input type="radio" name="sumber-order" value="Shopee" onchange="syncOrderStatusLabels()" class="peer sr-only">
                                 <div class="text-center py-2 px-1 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-orange-500 peer-checked:text-white peer-checked:border-orange-500 transition">
                                     Shopee
                                 </div>
                             </label>
                             <label class="cursor-pointer">
-                                <input type="radio" name="sumber-order" value="Invoice" class="peer sr-only">
+                                <input type="radio" name="sumber-order" value="Invoice" onchange="syncOrderStatusLabels()" class="peer sr-only">
                                 <div class="text-center py-2 px-1 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600 transition">
                                     Invoice
                                 </div>
                             </label>
                             <label class="cursor-pointer">
-                                <input type="radio" name="sumber-order" value="Lainnya" class="peer sr-only">
+                                <input type="radio" name="sumber-order" value="Lainnya" onchange="syncOrderStatusLabels()" class="peer sr-only">
                                 <div class="text-center py-2 px-1 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition">
                                     Lainnya
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Status Order / Pembayaran -->
+                    <div>
+                        <label id="status-order-field-label" class="block text-xs font-bold text-slate-700 mb-1.5">Status Order</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="status-order" value="Proses" checked class="peer sr-only">
+                                <div id="status-opt-proses-label" class="text-center py-2 px-2 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-amber-500 peer-checked:text-white peer-checked:border-amber-500 transition">
+                                    • Proses
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="status-order" value="Selesai" class="peer sr-only">
+                                <div id="status-opt-selesai-label" class="text-center py-2 px-2 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-emerald-600 peer-checked:text-white peer-checked:border-emerald-600 transition">
+                                    ✓ Selesai
                                 </div>
                             </label>
                         </div>
@@ -830,7 +882,7 @@
                         </div>
                         <div class="relative">
                             <span class="text-xs font-bold text-slate-400 absolute left-3 top-1/2 -translate-y-1/2">Rp</span>
-                            <input type="text" inputmode="numeric" id="sched-biaya" oninput="handleScheduleFeeInput(this)" placeholder="0 (Kosongkan jika gratis/garansi)" class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2.5 text-xs font-extrabold text-slate-800 tabular-nums focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition">
+                            <input type="text" inputmode="numeric" id="sched-biaya" oninput="handleScheduleFeeInput(this)" placeholder="0 (Kosongkan jika gratis)" class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2.5 text-xs font-extrabold text-slate-800 tabular-nums focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition">
                         </div>
                     </div>
 
@@ -890,33 +942,8 @@
                             <i data-lucide="package-plus" class="w-4 h-4"></i>
                         </div>
                         <div>
-                            <h2 id="prod-form-title" class="text-sm font-extrabold text-slate-900 leading-tight">Tambah Produk Baru</h2>
-                            <p class="text-[11px] font-medium text-slate-500">Lengkapi foto, kategori & harga jual produk</p>
-                        </div>
-                    </div>
-                    <button type="button" onclick="closeProductModal()" aria-label="Tutup Form Produk" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition">
-                        <i data-lucide="x" class="w-4 h-4"></i>
-                    </button>
-                </div>
-
-                <form id="product-form" onsubmit="handleProductSubmit(event)" class="space-y-3.5">
-                    <input type="hidden" id="edit-prod-id" value="">
-
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Foto Produk</label>
-                        <div class="flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-2xl p-2.5">
-                            <div class="w-16 h-16 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
-                                <img id="prod-photo-preview" src="https://placehold.co/200x200/e2e8f0/64748b?text=Produk" alt="Preview Foto Produk" class="w-full h-full object-cover">
-                            </div>
-                            <div class="flex-1 min-w-0 space-y-1.5">
-                                <label class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl cursor-pointer transition shadow-2xs">
-                                    <i data-lucide="camera" class="w-3.5 h-3.5"></i>
-                                    <span>Pilih / Foto Produk</span>
-                                    <input type="file" id="prod-photo-file" accept="image/*" onchange="handleProductPhotoUpload(event)" class="hidden">
-                                </label>
-                                <input type="url" id="prod-photo-url" oninput="handleProductPhotoUrlInput(this.value)" placeholder="Atau tempel URL foto produk..." class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] font-medium text-slate-700 focus:outline-none focus:border-blue-500">
-                            </div>
-                        </div>
+                        <label for="sched-alamat" class="block text-xs font-bold text-slate-700 mb-1">Alamat</label>
+                        <textarea id="sched-alamat" rows="2" required placeholder="Masukkan alamat lengkap lokasi pemasangan..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition resize-none"></textarea>
                     </div>
 
                     <div>
@@ -1236,19 +1263,19 @@
         ];
 
         const sampleOrders = [
-            { id: '101', tanggal: '2026-01-14', noOrder: 'SHP-260114-101', modal: 620000, hargaJual: 950000, profit: 330000, sumber: 'Shopee' },
-            { id: '102', tanggal: '2026-02-19', noOrder: 'TT-260219-204', modal: 780000, hargaJual: 1180000, profit: 400000, sumber: 'Tiktokshop' },
-            { id: '103', tanggal: '2026-03-11', noOrder: 'INV-2026-003', modal: 950000, hargaJual: 1420000, profit: 470000, sumber: 'Invoice' },
-            { id: '104', tanggal: '2026-04-22', noOrder: 'SHP-260422-319', modal: 840000, hargaJual: 1290000, profit: 450000, sumber: 'Shopee' },
-            { id: '105', tanggal: '2026-05-16', noOrder: 'TT-260516-412', modal: 1120000, hargaJual: 1690000, profit: 570000, sumber: 'Tiktokshop' },
-            { id: '106', tanggal: '2026-06-25', noOrder: 'SHP-260625-508', modal: 980000, hargaJual: 1480000, profit: 500000, sumber: 'Shopee' },
-            { id: '107', tanggal: '2026-07-18', noOrder: 'INV-2026-007', modal: 1250000, hargaJual: 1890000, profit: 640000, sumber: 'Invoice' },
-            { id: '108', tanggal: '2026-08-17', noOrder: 'TT-260817-817', modal: 1450000, hargaJual: 2250000, profit: 800000, sumber: 'Tiktokshop' },
-            { id: '109', tanggal: '2026-09-21', noOrder: 'SHP-260921-614', modal: 1180000, hargaJual: 1760000, profit: 580000, sumber: 'Shopee' },
-            { id: '110', tanggal: '2026-10-12', noOrder: 'LNY-261012-702', modal: 1320000, hargaJual: 1980000, profit: 660000, sumber: 'Lainnya' },
-            { id: '111', tanggal: '2026-11-29', noOrder: '2611256VW7KFGK', modal: 7500, hargaJual: 30000, profit: 22500, sumber: 'Shopee' },
-            { id: '112', tanggal: getTodayISO(), noOrder: 'TT-261201-884', modal: 850000, hargaJual: 1390000, profit: 540000, sumber: 'Tiktokshop' },
-            { id: '113', tanggal: getTodayISO(), noOrder: 'SHP-261201-412', modal: 640000, hargaJual: 980000, profit: 340000, sumber: 'Shopee' }
+            { id: '101', tanggal: '2026-01-14', noOrder: 'SHP-260114-101', modal: 620000, hargaJual: 950000, profit: 330000, sumber: 'Shopee', status: 'Selesai' },
+            { id: '102', tanggal: '2026-02-19', noOrder: 'TT-260219-204', modal: 780000, hargaJual: 1180000, profit: 400000, sumber: 'Tiktokshop', status: 'Selesai' },
+            { id: '103', tanggal: '2026-03-11', noOrder: 'INV-2026-003', modal: 950000, hargaJual: 1420000, profit: 470000, sumber: 'Invoice', status: 'Selesai' },
+            { id: '104', tanggal: '2026-04-22', noOrder: 'SHP-260422-319', modal: 840000, hargaJual: 1290000, profit: 450000, sumber: 'Shopee', status: 'Selesai' },
+            { id: '105', tanggal: '2026-05-16', noOrder: 'TT-260516-412', modal: 1120000, hargaJual: 1690000, profit: 570000, sumber: 'Tiktokshop', status: 'Selesai' },
+            { id: '106', tanggal: '2026-06-25', noOrder: 'SHP-260625-508', modal: 980000, hargaJual: 1480000, profit: 500000, sumber: 'Shopee', status: 'Selesai' },
+            { id: '107', tanggal: '2026-07-18', noOrder: 'INV-2026-007', modal: 1250000, hargaJual: 1890000, profit: 640000, sumber: 'Invoice', status: 'Proses' },
+            { id: '108', tanggal: '2026-08-17', noOrder: 'TT-260817-817', modal: 1450000, hargaJual: 2250000, profit: 800000, sumber: 'Tiktokshop', status: 'Selesai' },
+            { id: '109', tanggal: '2026-09-21', noOrder: 'SHP-260921-614', modal: 1180000, hargaJual: 1760000, profit: 580000, sumber: 'Shopee', status: 'Selesai' },
+            { id: '110', tanggal: '2026-10-12', noOrder: 'LNY-261012-702', modal: 1320000, hargaJual: 1980000, profit: 660000, sumber: 'Lainnya', status: 'Selesai' },
+            { id: '111', tanggal: '2026-11-29', noOrder: '2611256VW7KFGK', modal: 7500, hargaJual: 30000, profit: 22500, sumber: 'Shopee', status: 'Selesai' },
+            { id: '112', tanggal: getTodayISO(), noOrder: 'TT-261201-884', modal: 850000, hargaJual: 1390000, profit: 540000, sumber: 'Tiktokshop', status: 'Proses' },
+            { id: '113', tanggal: getTodayISO(), noOrder: 'SHP-261201-412', modal: 640000, hargaJual: 980000, profit: 340000, sumber: 'Shopee', status: 'Selesai' }
         ];
 
         // ==================== MODE PUBLIK CUSTOMER (?mode=katalog) ====================
@@ -1434,7 +1461,7 @@
                         alamat: 'Jl. Dago Pakar Permai No. 18, Bandung',
                         agenda: 'Pemasangan Smartlock',
                         biaya: 250000,
-                        status: 'Terjadwal'
+                        status: 'Proses'
                     },
                     {
                         id: 'SCH-2',
@@ -1647,6 +1674,46 @@
             return isDup;
         }
 
+        // ==================== STATUS ORDER / PEMBAYARAN ====================
+        function getOrderStatusLabel(order) {
+            const isDone = order.status === 'Selesai';
+            if (order.sumber === 'Invoice') {
+                return isDone ? 'LUNAS' : 'Belum Lunas';
+            }
+            return isDone ? 'Selesai' : 'Proses';
+        }
+
+        function syncOrderStatusLabels() {
+            const sumber = document.querySelector('input[name="sumber-order"]:checked')?.value || 'Tiktokshop';
+            const fieldLabel = document.getElementById('status-order-field-label');
+            const prosesLabel = document.getElementById('status-opt-proses-label');
+            const selesaiLabel = document.getElementById('status-opt-selesai-label');
+            if (!fieldLabel || !prosesLabel || !selesaiLabel) return;
+
+            if (sumber === 'Invoice') {
+                fieldLabel.textContent = 'Status Pembayaran Invoice';
+                prosesLabel.textContent = '• Belum Lunas';
+                selesaiLabel.textContent = '✓ LUNAS';
+            } else {
+                fieldLabel.textContent = 'Status Order';
+                prosesLabel.textContent = '• Proses';
+                selesaiLabel.textContent = '✓ Selesai';
+            }
+        }
+
+        function toggleOrderStatus(id) {
+            if (isPublicCatalogMode) return;
+            const idx = orders.findIndex(o => o.id === id);
+            if (idx === -1) return;
+            const nextStatus = orders[idx].status === 'Selesai' ? 'Proses' : 'Selesai';
+            orders[idx].status = nextStatus;
+            saveOrders();
+            if (window.CloudDB) window.CloudDB.saveOrder(orders[idx]);
+            renderAll();
+            const labelText = getOrderStatusLabel(orders[idx]);
+            showToast(`Status ${orders[idx].noOrder} ditandai "${labelText}"`, nextStatus === 'Selesai' ? 'success' : 'info');
+        }
+
         // ==================== KONTROL NAVIGASI & MODAL FORM ORDER ====================
         function switchMainTab(tabName) {
             if (isPublicCatalogMode) return;
@@ -1746,6 +1813,7 @@
             const modal = parseCurrencyString(document.getElementById('input-modal').value);
             const hargaJual = parseCurrencyString(document.getElementById('input-harga-jual').value);
             const sumber = document.querySelector('input[name="sumber-order"]:checked').value;
+            const status = document.querySelector('input[name="status-order"]:checked')?.value || 'Proses';
             const profit = hargaJual - modal;
 
             if (!noOrder) {
@@ -1763,7 +1831,7 @@
             if (editId) {
                 const idx = orders.findIndex(o => o.id === editId);
                 if (idx !== -1) {
-                    orders[idx] = { id: editId, tanggal, noOrder, modal, hargaJual, profit, sumber };
+                    orders[idx] = { id: editId, tanggal, noOrder, modal, hargaJual, profit, sumber, status };
                     if (window.CloudDB) window.CloudDB.saveOrder(orders[idx]);
                     showToast(`Order ${noOrder} berhasil diperbarui!`, 'success');
                 }
@@ -1775,7 +1843,8 @@
                     modal,
                     hargaJual,
                     profit,
-                    sumber
+                    sumber,
+                    status
                 };
                 orders.unshift(newOrder);
                 if (window.CloudDB) window.CloudDB.saveOrder(newOrder);
@@ -1806,6 +1875,11 @@
 
             const radio = document.querySelector(`input[name="sumber-order"][value="${order.sumber}"]`);
             if (radio) radio.checked = true;
+            syncOrderStatusLabels();
+
+            const statusVal = order.status === 'Selesai' ? 'Selesai' : 'Proses';
+            const statusRadio = document.querySelector(`input[name="status-order"][value="${statusVal}"]`);
+            if (statusRadio) statusRadio.checked = true;
 
             document.getElementById('form-title').textContent = `Edit Order: ${order.noOrder}`;
             document.getElementById('form-subtitle').textContent = 'Perbarui rincian transaksi penjualan ini';
@@ -1831,6 +1905,9 @@
             document.getElementById('input-modal').value = '';
             document.getElementById('input-harga-jual').value = '';
             document.querySelector('input[name="sumber-order"][value="Tiktokshop"]').checked = true;
+            const defaultStatusRadio = document.querySelector('input[name="status-order"][value="Proses"]');
+            if (defaultStatusRadio) defaultStatusRadio.checked = true;
+            syncOrderStatusLabels();
 
             document.getElementById('form-title').textContent = 'Input Order Baru';
             document.getElementById('form-subtitle').textContent = 'Profit otomatis dihitung dari Harga Jual - Modal';
@@ -2170,6 +2247,11 @@
                 const isProfit = order.profit >= 0;
                 const profitColor = isProfit ? 'text-blue-700 bg-blue-50 border-blue-200/80' : 'text-rose-700 bg-rose-50 border-rose-200/80';
                 const profitPrefix = order.profit > 0 ? '+' : '';
+                const isDone = order.status === 'Selesai';
+                const statusLabel = getOrderStatusLabel(order);
+                const statusBadge = isDone
+                    ? `<button type="button" onclick="toggleOrderStatus('${order.id}')" class="inline-flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white shadow-2xs hover:bg-emerald-700 transition" title="Ketuk untuk ubah status">✓ ${statusLabel}</button>`
+                    : `<button type="button" onclick="toggleOrderStatus('${order.id}')" class="inline-flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 transition" title="Ketuk untuk tandai Selesai / Lunas">• ${statusLabel}</button>`;
 
                 return `
                     <div class="w-full bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-2xs hover:border-slate-300 transition fade-slide-up">
@@ -2179,8 +2261,9 @@
                         </div>
 
                         <div class="flex items-center justify-between gap-2 mt-2">
-                            <div>
+                            <div class="flex items-center gap-1.5 flex-wrap">
                                 ${getSourceBadgeHTML(order.sumber)}
+                                ${statusBadge}
                             </div>
                             <div class="flex items-center gap-1 shrink-0">
                                 <button type="button" onclick="shareOrderToWA('${order.id}')" class="p-1.5 rounded-lg text-[#25D366] bg-[#25D366]/10 hover:bg-[#25D366] hover:text-white transition" title="Share ke WhatsApp">
@@ -2263,12 +2346,36 @@
             const monthlyProfit = monthOrders.reduce((s, o) => s + (Number(o.profit) || 0), 0);
             const monthlyJasaTotal = monthJasa.reduce((s, j) => s + (Number(j.biaya) || 0), 0);
 
+            // Hitung nominal & jumlah order berstatus SELESAI vs PROSES
+            const selesaiOrders = monthOrders.filter(o => o.status === 'Selesai' || o.status === 'LUNAS');
+            const prosesOrders = monthOrders.filter(o => o.status !== 'Selesai' && o.status !== 'LUNAS');
+            const monthlySelesaiTotal = selesaiOrders.reduce((s, o) => s + (Number(o.hargaJual) || 0), 0);
+            const monthlyProsesTotal = prosesOrders.reduce((s, o) => s + (Number(o.hargaJual) || 0), 0);
+
             document.getElementById('rekap-monthly-omzet').textContent = formatRupiah(monthlyOmzet);
             document.getElementById('rekap-monthly-count').textContent = `${monthOrders.length} Order`;
+
+            const monthlyProsesEl = document.getElementById('rekap-monthly-proses');
+            const monthlyProsesCountEl = document.getElementById('rekap-monthly-proses-count');
+            const monthlySelesaiEl = document.getElementById('rekap-monthly-selesai');
+            const monthlySelesaiCountEl = document.getElementById('rekap-monthly-selesai-count');
+            if (monthlyProsesEl) monthlyProsesEl.textContent = formatRupiah(monthlyProsesTotal);
+            if (monthlyProsesCountEl) monthlyProsesCountEl.textContent = `${prosesOrders.length} Order`;
+            if (monthlySelesaiEl) monthlySelesaiEl.textContent = formatRupiah(monthlySelesaiTotal);
+            if (monthlySelesaiCountEl) monthlySelesaiCountEl.textContent = `${selesaiOrders.length} Order`;
 
             const monthlyProfitEl = document.getElementById('rekap-monthly-profit');
             monthlyProfitEl.textContent = formatRupiah(monthlyProfit);
             monthlyProfitEl.className = `text-sm font-extrabold tabular-nums block truncate ${monthlyProfit < 0 ? 'text-rose-600' : 'text-blue-600'}`;
+
+            const prosesOmzetEl = document.getElementById('rekap-monthly-proses-omzet');
+            const prosesCountEl = document.getElementById('rekap-monthly-proses-count');
+            const selesaiOmzetEl = document.getElementById('rekap-monthly-selesai-omzet');
+            const selesaiCountEl = document.getElementById('rekap-monthly-selesai-count');
+            if (prosesOmzetEl) prosesOmzetEl.textContent = formatRupiah(monthlyProsesOmzet);
+            if (prosesCountEl) prosesCountEl.textContent = `${prosesOrders.length} Order`;
+            if (selesaiOmzetEl) selesaiOmzetEl.textContent = formatRupiah(monthlySelesaiOmzet);
+            if (selesaiCountEl) selesaiCountEl.textContent = `${selesaiOrders.length} Order`;
 
             document.getElementById('rekap-monthly-jasa').textContent = formatRupiah(monthlyJasaTotal);
             document.getElementById('rekap-monthly-jasa-count').textContent = `${monthJasa.length} Jasa`;
@@ -2276,16 +2383,24 @@
             const dailyMap = {};
             monthOrders.forEach(o => {
                 if (!dailyMap[o.tanggal]) {
-                    dailyMap[o.tanggal] = { omzet: 0, profit: 0, count: 0, jasa: 0, jasaCount: 0 };
+                    dailyMap[o.tanggal] = { omzet: 0, profit: 0, count: 0, prosesOmzet: 0, prosesCount: 0, selesaiOmzet: 0, selesaiCount: 0, jasa: 0, jasaCount: 0 };
                 }
-                dailyMap[o.tanggal].omzet += Number(o.hargaJual) || 0;
+                const jual = Number(o.hargaJual) || 0;
+                dailyMap[o.tanggal].omzet += jual;
                 dailyMap[o.tanggal].profit += Number(o.profit) || 0;
                 dailyMap[o.tanggal].count += 1;
+                if (o.status === 'Selesai') {
+                    dailyMap[o.tanggal].selesaiOmzet += jual;
+                    dailyMap[o.tanggal].selesaiCount += 1;
+                } else {
+                    dailyMap[o.tanggal].prosesOmzet += jual;
+                    dailyMap[o.tanggal].prosesCount += 1;
+                }
             });
 
             monthJasa.forEach(j => {
                 if (!dailyMap[j.tanggal]) {
-                    dailyMap[j.tanggal] = { omzet: 0, profit: 0, count: 0, jasa: 0, jasaCount: 0 };
+                    dailyMap[j.tanggal] = { omzet: 0, profit: 0, count: 0, prosesOmzet: 0, prosesCount: 0, selesaiOmzet: 0, selesaiCount: 0, jasa: 0, jasaCount: 0 };
                 }
                 dailyMap[j.tanggal].jasa += Number(j.biaya) || 0;
                 dailyMap[j.tanggal].jasaCount += 1;
@@ -2295,7 +2410,7 @@
 
             if (sortedDates.length === 0) {
                 dailyListEl.innerHTML = `
-                    <div class="py-8 text-center">
+                    <div class="bg-white rounded-2xl p-8 text-center border border-slate-200/80 shadow-2xs">
                         <p class="text-xs font-bold text-slate-600">Belum ada transaksi & pendapatan jasa di bulan ini</p>
                         <p class="text-[11px] text-slate-400 mt-1">Pilih bulan lain atau catat order / jadwal teknisi berbayar baru.</p>
                     </div>
@@ -2307,22 +2422,40 @@
                 const item = dailyMap[dateStr];
                 const isProfit = item.profit >= 0;
                 const jasaBadge = item.jasa > 0
-                    ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full mt-1">Pendapatan Jasa: ${formatRupiah(item.jasa)} (${item.jasaCount}x)</span>`
+                    ? `<div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
+                           <span class="text-[10px] font-bold text-blue-700">Pendapatan Jasa (${item.jasaCount}x)</span>
+                           <span class="text-[11px] font-extrabold text-blue-700 tabular-nums">${formatRupiah(item.jasa)}</span>
+                       </div>`
                     : '';
 
                 return `
-                    <div class="py-3 flex items-center justify-between gap-2">
-                        <div class="min-w-0">
-                            <span class="text-xs font-extrabold text-slate-900 block">${formatDateIndo(dateStr)}</span>
-                            <span class="text-[11px] font-medium text-slate-500 block mt-0.5">${item.count} order • Omzet ${formatRupiah(item.omzet)}</span>
-                            ${jasaBadge}
+                    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-2xs fade-slide-up">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <span class="text-xs font-extrabold text-slate-900 block">${formatDateIndo(dateStr)}</span>
+                                <span class="text-[11px] font-medium text-slate-500 block mt-0.5">${item.count} order • Omzet ${formatRupiah(item.omzet)}</span>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="text-[10px] font-semibold text-slate-400 block">Profit Order</span>
+                                <span class="text-xs font-extrabold tabular-nums ${isProfit ? 'text-blue-600' : 'text-rose-600'}">
+                                    ${item.profit > 0 ? '+' : ''}${formatRupiah(item.profit)}
+                                </span>
+                            </div>
                         </div>
-                        <div class="text-right shrink-0">
-                            <span class="text-[10px] font-semibold text-slate-400 block">Profit Order</span>
-                            <span class="text-xs font-extrabold tabular-nums ${isProfit ? 'text-blue-600' : 'text-rose-600'}">
-                                ${item.profit > 0 ? '+' : ''}${formatRupiah(item.profit)}
-                            </span>
-                        </div>
+
+                        ${item.count > 0 ? `
+                        <div class="grid grid-cols-2 gap-2 mt-2.5 pt-2.5 border-t border-slate-100">
+                            <div class="bg-amber-50/80 border border-amber-200/80 rounded-xl px-2.5 py-1.5">
+                                <span class="text-[9px] font-bold text-amber-800 block">Proses (${item.prosesCount})</span>
+                                <span class="text-[11px] font-extrabold text-amber-900 tabular-nums">${formatRupiah(item.prosesOmzet)}</span>
+                            </div>
+                            <div class="bg-emerald-50/80 border border-emerald-200/80 rounded-xl px-2.5 py-1.5">
+                                <span class="text-[9px] font-bold text-emerald-800 block">Selesai (${item.selesaiCount})</span>
+                                <span class="text-[11px] font-extrabold text-emerald-900 tabular-nums">${formatRupiah(item.selesaiOmzet)}</span>
+                            </div>
+                        </div>` : ''}
+
+                        ${jasaBadge}
                     </div>
                 `;
             }).join('');
@@ -2401,7 +2534,7 @@
                     alamat,
                     biaya,
                     agenda,
-                    status: 'Terjadwal'
+                    status: 'Proses'
                 };
                 schedules.unshift(newSched);
                 if (window.CloudDB) window.CloudDB.saveSchedule(newSched);
@@ -2440,7 +2573,7 @@
             if (isPublicCatalogMode) return;
             const idx = schedules.findIndex(s => s.id === id);
             if (idx === -1) return;
-            schedules[idx].status = schedules[idx].status === 'Selesai' ? 'Terjadwal' : 'Selesai';
+            schedules[idx].status = schedules[idx].status === 'Selesai' ? 'Proses' : 'Selesai';
             saveSchedules();
             if (window.CloudDB) window.CloudDB.saveSchedule(schedules[idx]);
             renderSchedulesList();
@@ -2462,7 +2595,8 @@
 
             const query = (document.getElementById('sched-search-input')?.value || '').trim().toLowerCase();
             const filtered = schedules.filter(s => {
-                const matchStatus = activeScheduleFilter === 'Semua' || s.status === activeScheduleFilter;
+                const normalizedStatus = s.status === 'Selesai' ? 'Selesai' : 'Proses';
+                const matchStatus = activeScheduleFilter === 'Semua' || normalizedStatus === activeScheduleFilter;
                 const matchQuery = !query ||
                     (s.customer || '').toLowerCase().includes(query) ||
                     (s.alamat || '').toLowerCase().includes(query) ||
@@ -2486,13 +2620,13 @@
             container.innerHTML = filtered.map(sched => {
                 const isDone = sched.status === 'Selesai';
                 const statusBadge = isDone
-                    ? `<button type="button" onclick="toggleScheduleStatus('${sched.id}')" class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-blue-600 text-white shadow-2xs transition">✓ Selesai</button>`
-                    : `<button type="button" onclick="toggleScheduleStatus('${sched.id}')" class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700 border border-sky-200 hover:bg-blue-600 hover:text-white transition">• Terjadwal</button>`;
+                    ? `<button type="button" onclick="toggleScheduleStatus('${sched.id}')" class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-blue-600 text-white shadow-2xs transition">SELESAI</button>`
+                    : `<button type="button" onclick="toggleScheduleStatus('${sched.id}')" class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700 border border-sky-200 hover:bg-blue-600 hover:text-white transition">PROSES</button>`;
 
                 const biayaJasa = Number(sched.biaya) || 0;
                 const biayaBadge = biayaJasa > 0
                     ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 tabular-nums">Jasa: ${formatRupiah(biayaJasa)}</span>`
-                    : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-500">Gratis / Garansi</span>`;
+                    : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-500">Gratis</span>`;
 
                 return `
                     <div class="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-2xs space-y-2.5 fade-slide-up">
@@ -2999,7 +3133,7 @@
                 `*Agenda:* ${sched.agenda}`,
                 `*Berbayar:* ${biayaJasa > 0 ? formatRupiahWA(biayaJasa) : 'Gratis'}`,
                 `*Alamat:* ${sched.alamat}`,
-                `*Status:* ${sched.status}`
+                `*Status:* ${sched.status === 'Selesai' ? 'SELESAI' : 'PROSES'}`
             ].join('\n');
 
             const waUrl = `https://wa.me/?text=${encodeURIComponent(pesan)}`;
@@ -3016,6 +3150,8 @@
                 `🛒 *Orderan Baru*`,
                 `*No Pesanan:* ${order.noOrder}`,
                 `*Tanggal:* ${formatDateSlash(order.tanggal)}`,
+                `*Sumber:* ${order.sumber}`,
+                `*Status:* ${getOrderStatusLabel(order)}`,
                 `*Modal:* ${formatRupiahWA(order.modal)}`,
                 `*Harga Jual:* ${formatRupiahWA(order.hargaJual)}`,
                 `*Profit:* ${formatRupiahWA(order.profit)}`
@@ -3034,11 +3170,12 @@
                 return;
             }
 
-            const headers = ['Tanggal', 'No. Order', 'Sumber', 'Modal (Rp)', 'Harga Jual (Rp)', 'Profit (Rp)'];
+            const headers = ['Tanggal', 'No. Order', 'Sumber', 'Status', 'Modal (Rp)', 'Harga Jual (Rp)', 'Profit (Rp)'];
             const rows = orders.map(o => [
                 o.tanggal,
                 `"${o.noOrder.replace(/"/g, '""')}"`,
                 o.sumber,
+                getOrderStatusLabel(o),
                 o.modal,
                 o.hargaJual,
                 o.profit
@@ -3047,7 +3184,7 @@
             const totalModal = orders.reduce((s, o) => s + o.modal, 0);
             const totalJual = orders.reduce((s, o) => s + o.hargaJual, 0);
             const totalProfit = orders.reduce((s, o) => s + o.profit, 0);
-            rows.push(['TOTAL', '', '', totalModal, totalJual, totalProfit]);
+            rows.push(['TOTAL', '', '', '', totalModal, totalJual, totalProfit]);
 
             const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
