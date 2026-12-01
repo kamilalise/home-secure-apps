@@ -942,8 +942,33 @@
                             <i data-lucide="package-plus" class="w-4 h-4"></i>
                         </div>
                         <div>
-                        <label for="sched-alamat" class="block text-xs font-bold text-slate-700 mb-1">Alamat</label>
-                        <textarea id="sched-alamat" rows="2" required placeholder="Masukkan alamat lengkap lokasi pemasangan..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition resize-none"></textarea>
+                            <h2 id="prod-form-title" class="text-sm font-extrabold text-slate-900 leading-tight">Tambah Produk Baru</h2>
+                            <p class="text-[11px] font-medium text-slate-500">Isi detail produk untuk katalog HOME SECURE</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeProductModal()" aria-label="Tutup Form Produk" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <form id="product-form" onsubmit="handleProductSubmit(event)" class="space-y-3.5">
+                    <input type="hidden" id="edit-prod-id" value="">
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Foto Produk</label>
+                        <div class="flex items-center gap-3">
+                            <div class="w-16 h-16 rounded-2xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                                <img id="prod-photo-preview" src="https://placehold.co/200x200/e2e8f0/64748b?text=Produk" alt="Preview Produk" class="w-full h-full object-cover">
+                            </div>
+                            <div class="flex-1 space-y-2">
+                                <label class="w-full py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition">
+                                    <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                                    <span>Pilih / Ambil Foto</span>
+                                    <input type="file" id="prod-photo-file" accept="image/*" onchange="handleProductPhotoUpload(event)" class="hidden">
+                                </label>
+                                <input type="url" id="prod-photo-url" oninput="handleProductPhotoUrlInput(this.value)" placeholder="Atau tempel link URL foto (https://...)" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] font-medium text-slate-700 focus:outline-none focus:bg-white focus:border-blue-500 transition">
+                            </div>
+                        </div>
                     </div>
 
                     <div>
@@ -1239,6 +1264,7 @@
         let pendingDeleteType = 'order';
         let annualChartInstance = null;
         let isPublicCatalogMode = false;
+        let deferredInstallPrompt = null;
 
         // Data contoh produk awal
         const sampleProducts = [
@@ -1612,7 +1638,7 @@
             } else if (profit > 0) {
                 box.classList.add('bg-blue-50/90', 'border-blue-200');
                 iconWrap.classList.add('bg-blue-600', 'text-white');
-                statusText.textContent = 'PROFIT';
+                statusText.textContent = 'Untung (Profit Positif)';
                 statusText.className = 'text-[11px] font-bold text-blue-700';
                 amountText.classList.add('text-blue-700');
             } else if (profit < 0) {
@@ -1924,43 +1950,68 @@
 
         function promptDeleteOrder(id) {
             if (isPublicCatalogMode) return;
-            const order = orders.find(o => o.id === id);
+            const decodedId = (() => {
+                try { return decodeURIComponent(String(id)); } catch (e) { return String(id); }
+            })();
+            const order = orders.find(o => String(o.id) === decodedId);
             if (!order) return;
             pendingDeleteType = 'order';
-            pendingDeleteId = id;
-            document.getElementById('delete-modal-desc').textContent = `Order "${order.noOrder}" senilai ${formatRupiah(order.hargaJual)} akan dihapus permanen.`;
-            document.getElementById('delete-confirm-modal').classList.remove('hidden');
+            pendingDeleteId = String(order.id);
+            const descEl = document.getElementById('delete-modal-desc');
+            const modalEl = document.getElementById('delete-confirm-modal');
+            if (descEl) {
+                descEl.textContent = `Order "${order.noOrder}" senilai ${formatRupiah(order.hargaJual)} akan dihapus permanen.`;
+            }
+            if (modalEl) {
+                modalEl.classList.remove('hidden');
+                lucide.createIcons();
+            }
         }
 
         function promptDeleteSchedule(id) {
             if (isPublicCatalogMode) return;
-            const sched = schedules.find(s => s.id === id);
+            const targetId = String(id);
+            const sched = schedules.find(s => String(s.id) === targetId);
             if (!sched) return;
             pendingDeleteType = 'schedule';
-            pendingDeleteId = id;
+            pendingDeleteId = targetId;
             document.getElementById('delete-modal-desc').textContent = `Jadwal teknisi untuk "${sched.customer}" (${formatDateSlash(sched.tanggal)}) akan dihapus permanen.`;
-            document.getElementById('delete-confirm-modal').classList.remove('hidden');
+            const modalEl = document.getElementById('delete-confirm-modal');
+            if (modalEl) {
+                modalEl.classList.remove('hidden');
+                lucide.createIcons();
+            }
         }
 
         function promptDeleteProduct(id) {
             if (isPublicCatalogMode) return;
-            const prod = products.find(p => p.id === id);
+            const targetId = String(id);
+            const prod = products.find(p => String(p.id) === targetId);
             if (!prod) return;
             pendingDeleteType = 'product';
-            pendingDeleteId = id;
+            pendingDeleteId = targetId;
             document.getElementById('delete-modal-desc').textContent = `Produk "${prod.nama}" (${formatRupiah(prod.harga)}) akan dihapus dari katalog.`;
-            document.getElementById('delete-confirm-modal').classList.remove('hidden');
+            const modalEl = document.getElementById('delete-confirm-modal');
+            if (modalEl) {
+                modalEl.classList.remove('hidden');
+                lucide.createIcons();
+            }
         }
 
         function closeDeleteModal() {
             pendingDeleteId = null;
-            document.getElementById('delete-confirm-modal').classList.add('hidden');
+            pendingDeleteType = 'order';
+            const modalEl = document.getElementById('delete-confirm-modal');
+            if (modalEl) modalEl.classList.add('hidden');
         }
 
-        document.getElementById('confirm-delete-btn').addEventListener('click', () => {
+        function performConfirmedDelete() {
             if (!pendingDeleteId || isPublicCatalogMode) return;
+
             const deletedId = String(pendingDeleteId);
-            if (pendingDeleteType === 'product') {
+            const deleteType = pendingDeleteType;
+
+            if (deleteType === 'product') {
                 products = products.filter(p => String(p.id) !== deletedId);
                 saveProducts();
                 if (window.CloudDB) window.CloudDB.deleteProduct(deletedId);
@@ -1969,7 +2020,7 @@
                 showToast('Produk berhasil dihapus dari katalog.', 'info');
                 return;
             }
-            if (pendingDeleteType === 'schedule') {
+            if (deleteType === 'schedule') {
                 schedules = schedules.filter(s => String(s.id) !== deletedId);
                 saveSchedules();
                 if (window.CloudDB) window.CloudDB.deleteSchedule(deletedId);
@@ -1978,16 +2029,18 @@
                 showToast('Jadwal teknisi berhasil dihapus.', 'info');
                 return;
             }
+
             orders = orders.filter(o => String(o.id) !== deletedId);
             saveOrders();
             if (window.CloudDB) window.CloudDB.deleteOrder(deletedId);
-            if (String(document.getElementById('edit-order-id').value) === deletedId) {
+            const editIdEl = document.getElementById('edit-order-id');
+            if (editIdEl && String(editIdEl.value) === deletedId) {
                 resetFormToCreate();
             }
             closeDeleteModal();
             renderAll();
             showToast('Data order berhasil dihapus dari database.', 'info');
-        });
+        }
 
         // ==================== RENDER KPI HARI INI & DAFTAR TRANSAKSI ====================
         function toggleModalVisibility() {
@@ -2274,7 +2327,7 @@
                                 <button type="button" onclick="startEditOrder('${order.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition" title="Edit Order">
                                     <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                                 </button>
-                                <button type="button" onclick="promptDeleteOrder('${order.id}')" class="relative z-10 p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Hapus Order">
+                                <button type="button" data-delete-order-id="${encodeURIComponent(String(order.id))}" class="relative z-10 p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Hapus Order">
                                     <i data-lucide="trash-2" class="w-3.5 h-3.5 pointer-events-none"></i>
                                 </button>
                             </div>
@@ -3181,58 +3234,64 @@
                 o.profit
             ]);
 
-            const totalModal = orders.reduce((s, o) => s + o.modal, 0);
-            const totalJual = orders.reduce((s, o) => s + o.hargaJual, 0);
-            const totalProfit = orders.reduce((s, o) => s + o.profit, 0);
-            rows.push(['TOTAL', '', '', '', totalModal, totalJual, totalProfit]);
+            const csvContent = [
+                headers.join(','),
+                ...rows.map(r => r.join(','))
+            ].join('\n');
 
-            const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
-
-            const link = document.createElement('a');
-            link.href = url;
-            link.setAttribute('download', `Laporan_Penjualan_${getTodayISO()}.csv`);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Rekap_Penjualan_HomeSecure_${getTodayISO()}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
             URL.revokeObjectURL(url);
-
-            showToast('Laporan penjualan (.CSV) berhasil diunduh!', 'success');
+            showToast('Laporan CSV berhasil diunduh!', 'success');
         }
 
-        // ==================== TOAST NOTIFICATION ====================
-        function showToast(message, type = 'success') {
+        function showToast(message, type = 'info') {
             const box = document.getElementById('toast-box');
+            if (!box) return;
             const toast = document.createElement('div');
-            const bg = type === 'error' ? 'bg-rose-600' : type === 'info' ? 'bg-slate-800' : 'bg-blue-700';
-            const icon = type === 'error' ? 'alert-circle' : type === 'info' ? 'info' : 'check-circle-2';
-
-            toast.className = `${bg} text-white text-xs font-bold px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2 fade-slide-up`;
-            toast.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+            const colorClass = type === 'success'
+                ? 'bg-slate-900 text-white border border-slate-700'
+                : type === 'error'
+                ? 'bg-rose-600 text-white'
+                : 'bg-blue-900 text-white';
+            toast.className = `${colorClass} px-4 py-2.5 rounded-2xl text-xs font-bold shadow-xl pointer-events-auto fade-slide-up`;
+            toast.textContent = message;
             box.appendChild(toast);
-            lucide.createIcons();
-
             setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transform = 'translateY(8px)';
-                toast.style.transition = 'all 0.2s ease';
-                setTimeout(() => toast.remove(), 200);
-            }, 2600);
+                toast.remove();
+            }, 2800);
         }
 
-        // ==================== INISIALISASI APLIKASI ====================
-        let deferredInstallPrompt = null;
+        document.addEventListener('click', (e) => {
+            const deleteTrigger = e.target.closest('[data-delete-order-id]');
+            if (deleteTrigger && !isPublicCatalogMode) {
+                e.preventDefault();
+                e.stopPropagation();
+                promptDeleteOrder(deleteTrigger.getAttribute('data-delete-order-id'));
+                return;
+            }
 
-        // Tangkap event install PWA dari Google Chrome
+            const confirmBtn = e.target.closest('#confirm-delete-btn');
+            if (confirmBtn) {
+                e.preventDefault();
+                e.stopPropagation();
+                performConfirmedDelete();
+            }
+        });
+
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredInstallPrompt = e;
             const installBtn = document.getElementById('btn-install-pwa');
-            if (installBtn) {
+            if (installBtn && !isPublicCatalogMode) {
                 installBtn.classList.remove('hidden');
                 installBtn.classList.add('flex');
-                lucide.createIcons();
             }
         });
 
