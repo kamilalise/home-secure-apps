@@ -33,7 +33,6 @@
         import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // Perbarui indikator status database (Cloud DB vs DB Aktif Lokal)
         window.updateDbStatusBadge = function(isCloud) {
             const statusText = document.getElementById('db-status-text');
             const backupInfo = document.getElementById('backup-db-info');
@@ -106,6 +105,18 @@
                         }, (err) => {
                             console.error("Product sync error:", err);
                         });
+
+                        const invColRef = collection(this.db, 'artifacts', this.appId, 'users', this.userId, 'invoices');
+                        onSnapshot(invColRef, (snapshot) => {
+                            const cloudInvoices = [];
+                            snapshot.forEach((docSnap) => {
+                                cloudInvoices.push({ id: docSnap.id, ...docSnap.data() });
+                            });
+                            cloudInvoices.sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.id || '').localeCompare(a.id || ''));
+                            if (window.onInvoicesSynced) window.onInvoicesSynced(cloudInvoices);
+                        }, (err) => {
+                            console.error("Invoice sync error:", err);
+                        });
                     });
                     return true;
                 } catch (e) {
@@ -141,6 +152,16 @@
             deleteProduct: async function(prodId) {
                 if (!this.enabled || !this.db || !this.userId) return;
                 const docRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'products', String(prodId));
+                await deleteDoc(docRef);
+            },
+            saveInvoice: async function(invObj) {
+                if (!this.enabled || !this.db || !this.userId) return;
+                const docRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'invoices', String(invObj.id));
+                await setDoc(docRef, invObj);
+            },
+            deleteInvoice: async function(invId) {
+                if (!this.enabled || !this.db || !this.userId) return;
+                const docRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'invoices', String(invId));
                 await deleteDoc(docRef);
             }
         };
@@ -188,6 +209,30 @@
         }
         .pb-safe {
             padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+        }
+
+        /* Gaya Khusus Cetak / Export PDF Invoice */
+        @media print {
+            body * {
+                visibility: hidden !important;
+            }
+            #invoice-print-sheet, #invoice-print-sheet * {
+                visibility: visible !important;
+            }
+            #invoice-print-sheet {
+                position: fixed !important;
+                inset: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                background: #ffffff !important;
+                padding: 16mm !important;
+                box-shadow: none !important;
+                border: none !important;
+                z-index: 99999 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
         }
     </style>
 </head>
@@ -242,23 +287,23 @@
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <div class="flex items-center gap-1.5 flex-wrap">
-                                <span class="text-blue-100 text-xs font-semibold uppercase tracking-wider">TOTAL PROFIT HARI INI</span>
+                                <span class="text-blue-100 text-xs font-semibold uppercase tracking-wider">OMZET HARI INI</span>
                                 <span id="kpi-today-date-badge" class="bg-white/15 border border-white/25 text-white text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums">
                                     --/--/----
                                 </span>
                             </div>
-                            <h2 id="kpi-total-profit" class="text-2xl sm:text-3xl font-extrabold text-white tabular-nums mt-1.5 tracking-tight">Rp 0</h2>
+                            <h2 id="kpi-total-omzet" class="text-2xl sm:text-3xl font-extrabold text-white tabular-nums mt-1.5 tracking-tight">Rp 0</h2>
                         </div>
                         <span id="kpi-avg-margin" class="bg-white/15 backdrop-blur-xs border border-white/25 text-sky-100 text-xs font-bold px-2.5 py-1 rounded-full tabular-nums shrink-0">
                             Margin 0%
                         </span>
                     </div>
 
-                    <!-- Sub-metrik Hari Ini: Omzet, Modal, Jumlah Order -->
+                    <!-- Sub-metrik Hari Ini: Profit, Modal, Jumlah Order -->
                     <div class="grid grid-cols-3 gap-2 mt-4 pt-3.5 border-t border-white/15">
                         <div>
-                            <span class="text-[10px] text-blue-200 block">Omzet Hari Ini</span>
-                            <span id="kpi-total-omzet" class="text-xs sm:text-sm font-bold text-white tabular-nums block truncate mt-0.5">Rp 0</span>
+                            <span class="text-[10px] text-blue-200 block">Profit Hari Ini</span>
+                            <span id="kpi-total-profit" class="text-xs sm:text-sm font-bold text-white tabular-nums block truncate mt-0.5">Rp 0</span>
                         </div>
                         <div>
                             <div class="flex items-center gap-1">
@@ -603,6 +648,88 @@
                 </div>
             </section>
 
+            <!-- VIEW CRM CUSTOMER (DATA CUSTOMER & REPEAT ORDER) -->
+            <section id="view-crm" aria-label="CRM Data Customer" class="hidden space-y-4 fade-slide-up">
+                <div class="flex items-center justify-between gap-2 pt-0.5">
+                    <div>
+                        <span class="text-[10px] font-extrabold text-blue-600 uppercase tracking-widest block">PELANGGAN & REPEAT ORDER</span>
+                        <h2 class="text-xl font-extrabold text-slate-900 tracking-tight leading-tight mt-0.5">CRM Customer</h2>
+                    </div>
+                    <button type="button" onclick="openScheduleModal()" class="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 border border-blue-500/30 active:scale-95 text-white text-xs font-bold px-3.5 py-2.5 rounded-2xl shadow-md shadow-blue-600/20 transition">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+                        <span>Jadwal Baru</span>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-2xs">
+                        <span class="text-[10px] font-semibold text-slate-500 block">Total Customer</span>
+                        <span id="crm-kpi-total" class="text-lg font-extrabold text-slate-900 tabular-nums mt-0.5 block">0</span>
+                    </div>
+                    <div class="bg-blue-50/80 rounded-2xl p-3.5 border border-blue-200/80 shadow-2xs">
+                        <span class="text-[10px] font-semibold text-blue-700 block">Repeat Customer</span>
+                        <span id="crm-kpi-repeat" class="text-lg font-extrabold text-blue-700 tabular-nums mt-0.5 block">0</span>
+                    </div>
+                </div>
+
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="crm-search-input" oninput="renderCRMList()" placeholder="Cari nama customer, no. WA, atau alamat..." class="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-xs font-medium focus:outline-none focus:border-blue-500 transition">
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Database Customer</h3>
+                    <span id="crm-count-badge" class="text-[11px] font-semibold text-slate-500 bg-slate-200/70 px-2.5 py-0.5 rounded-full">0 customer</span>
+                </div>
+
+                <div id="crm-list-container" class="flex flex-col gap-3">
+                </div>
+            </section>
+
+            <!-- VIEW INVOICE MANUAL (ORDER MANUAL & EXPORT PDF) -->
+            <section id="view-invoice" aria-label="Invoice Penjualan Manual" class="hidden space-y-4 fade-slide-up">
+                <div class="flex items-center justify-between gap-2 pt-0.5">
+                    <div>
+                        <span class="text-[10px] font-extrabold text-blue-600 uppercase tracking-widest block">ORDER MANUAL & PDF</span>
+                        <h2 class="text-xl font-extrabold text-slate-900 tracking-tight leading-tight mt-0.5">Invoice Manual</h2>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="openInvoiceSettingsModal()" class="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 active:scale-95 text-slate-700 text-xs font-extrabold px-3 py-2.5 rounded-2xl transition" title="Pengaturan Invoice">
+                            <i data-lucide="settings" class="w-4 h-4"></i>
+                            <span>Pengaturan</span>
+                        </button>
+                        <button type="button" onclick="openInvoiceModal()" class="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 border border-blue-500/30 active:scale-95 text-white text-xs font-bold px-3 py-2.5 rounded-2xl shadow-md shadow-blue-600/20 transition">
+                            <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+                            <span>Buat</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-2xs">
+                        <span class="text-[10px] font-semibold text-slate-500 block">Total Invoice</span>
+                        <span id="inv-kpi-total" class="text-lg font-extrabold text-slate-900 tabular-nums mt-0.5 block">0</span>
+                    </div>
+                    <div class="bg-emerald-50/80 rounded-2xl p-3.5 border border-emerald-200/80 shadow-2xs">
+                        <span class="text-[10px] font-semibold text-emerald-700 block">Total Nominal</span>
+                        <span id="inv-kpi-nominal" class="text-sm sm:text-base font-extrabold text-emerald-700 tabular-nums mt-0.5 block truncate">Rp 0</span>
+                    </div>
+                </div>
+
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="inv-search-input" oninput="renderInvoicesList()" placeholder="Cari nomor invoice, nama pelanggan, atau produk..." class="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-xs font-medium focus:outline-none focus:border-blue-500 transition">
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Daftar Invoice</h3>
+                    <span id="inv-count-badge" class="text-[11px] font-semibold text-slate-500 bg-slate-200/70 px-2.5 py-0.5 rounded-full">0 invoice</span>
+                </div>
+
+                <div id="invoices-list-container" class="flex flex-col gap-3">
+                </div>
+            </section>
+
         </main>
 
         <!-- ==================== BOTTOM NAVIGATION BAR ADMIN ==================== -->
@@ -635,7 +762,7 @@
             </button>
         </nav>
 
-        <!-- ==================== BOTTOM SHEET MENU (JADWAL TEKNISI & PRODUK) ==================== -->
+        <!-- ==================== BOTTOM SHEET MENU (JADWAL TEKNISI, PRODUK, CRM & INVOICE) ==================== -->
         <div id="menu-drawer-modal" class="hidden fixed sm:absolute inset-0 z-40 flex items-end sm:items-center justify-center">
             <div onclick="closeMenuDrawer()" class="absolute inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"></div>
 
@@ -649,7 +776,7 @@
                         </div>
                         <div>
                             <h2 class="text-sm font-extrabold text-slate-900 leading-tight">Menu HOME SECURE</h2>
-                            <p class="text-[11px] font-medium text-slate-500">Pilih fitur operasional & katalog produk</p>
+                            <p class="text-[11px] font-medium text-slate-500">Pilih fitur operasional, katalog, CRM & Invoice</p>
                         </div>
                     </div>
                     <button type="button" onclick="closeMenuDrawer()" aria-label="Tutup Menu" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition">
@@ -657,27 +784,478 @@
                     </button>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
-                    <button type="button" onclick="selectFromMenu('jadwal')" class="group text-left bg-slate-50 hover:bg-blue-50/80 border border-slate-200/90 hover:border-blue-300 rounded-2xl p-4 transition active:scale-[0.98]">
-                        <div class="flex items-center justify-between mb-3">
-                            <div class="w-11 h-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-600/20 group-hover:scale-105 transition">
-                                <i data-lucide="wrench" class="w-5 h-5"></i>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" onclick="selectFromMenu('invoice')" class="group text-left bg-slate-50 hover:bg-emerald-50/80 border border-slate-200/90 hover:border-emerald-300 rounded-2xl p-3.5 transition active:scale-[0.98]">
+                        <div class="flex items-center justify-between mb-2.5">
+                            <div class="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/20 group-hover:scale-105 transition">
+                                <i data-lucide="file-text" class="w-4 h-4"></i>
+                            </div>
+                            <span id="menu-badge-invoice" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white text-emerald-700 border border-emerald-200 tabular-nums">0 Inv</span>
+                        </div>
+                        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-emerald-700 transition">Invoice</h3>
+                        <p class="text-[10px] font-medium text-slate-500 mt-0.5 leading-snug">Order manual & export PDF</p>
+                    </button>
+
+                    <button type="button" onclick="selectFromMenu('jadwal')" class="group text-left bg-slate-50 hover:bg-blue-50/80 border border-slate-200/90 hover:border-blue-300 rounded-2xl p-3.5 transition active:scale-[0.98]">
+                        <div class="flex items-center justify-between mb-2.5">
+                            <div class="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-600/20 group-hover:scale-105 transition">
+                                <i data-lucide="wrench" class="w-4 h-4"></i>
                             </div>
                             <span id="menu-badge-jadwal" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white text-blue-700 border border-blue-200 tabular-nums">0 Jadwal</span>
                         </div>
-                        <h3 class="text-sm font-extrabold text-slate-900 group-hover:text-blue-700 transition">Jadwal</h3>
-                        <p class="text-[11px] font-medium text-slate-500 mt-0.5 leading-snug">Input & rekap jadwal teknisi</p>
+                        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-blue-700 transition">Jadwal</h3>
+                        <p class="text-[10px] font-medium text-slate-500 mt-0.5 leading-snug">Input & rekap teknisi</p>
                     </button>
 
-                    <button type="button" onclick="selectFromMenu('produk')" class="group text-left bg-slate-50 hover:bg-blue-50/80 border border-slate-200/90 hover:border-blue-300 rounded-2xl p-4 transition active:scale-[0.98]">
-                        <div class="flex items-center justify-between mb-3">
-                            <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/20 group-hover:scale-105 transition">
-                                <i data-lucide="package" class="w-5 h-5"></i>
+                    <button type="button" onclick="selectFromMenu('produk')" class="group text-left bg-slate-50 hover:bg-blue-50/80 border border-slate-200/90 hover:border-blue-300 rounded-2xl p-3.5 transition active:scale-[0.98]">
+                        <div class="flex items-center justify-between mb-2.5">
+                            <div class="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/20 group-hover:scale-105 transition">
+                                <i data-lucide="package" class="w-4 h-4"></i>
                             </div>
                             <span id="menu-badge-produk" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white text-indigo-700 border border-indigo-200 tabular-nums">0 Produk</span>
                         </div>
-                        <h3 class="text-sm font-extrabold text-slate-900 group-hover:text-indigo-700 transition">Produk</h3>
-                        <p class="text-[11px] font-medium text-slate-500 mt-0.5 leading-snug">Katalog Smart Lock & Access</p>
+                        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-indigo-700 transition">Produk</h3>
+                        <p class="text-[10px] font-medium text-slate-500 mt-0.5 leading-snug">Katalog & toko online</p>
+                    </button>
+
+                    <button type="button" onclick="selectFromMenu('crm')" class="group text-left bg-slate-50 hover:bg-sky-50/80 border border-slate-200/90 hover:border-sky-300 rounded-2xl p-3.5 transition active:scale-[0.98]">
+                        <div class="flex items-center justify-between mb-2.5">
+                            <div class="w-10 h-10 rounded-2xl bg-sky-600 text-white flex items-center justify-center shadow-md shadow-sky-600/20 group-hover:scale-105 transition">
+                                <i data-lucide="users" class="w-4 h-4"></i>
+                            </div>
+                            <span id="menu-badge-crm" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white text-sky-700 border border-sky-200 tabular-nums">0 CRM</span>
+                        </div>
+                        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-sky-700 transition">CRM</h3>
+                        <p class="text-[10px] font-medium text-slate-500 mt-0.5 leading-snug">Data & repeat order</p>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== MODAL / BOTTOM SHEET INPUT & EDIT INVOICE MANUAL ==================== -->
+        <div id="invoice-form-modal" class="hidden fixed sm:absolute inset-0 z-40 flex items-end sm:items-center justify-center">
+            <div onclick="closeInvoiceModal()" class="absolute inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"></div>
+
+            <div class="relative w-full max-w-[480px] bg-white rounded-t-[28px] sm:rounded-3xl p-5 pb-6 shadow-2xl border-t sm:border border-slate-200/80 sheet-slide-up max-h-[92vh] overflow-y-auto no-scrollbar z-10">
+                <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-3.5 sm:hidden"></div>
+
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                            <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <h2 id="inv-form-title" class="text-sm font-extrabold text-slate-900 leading-tight">Input Invoice Manual</h2>
+                            <p class="text-[11px] font-medium text-slate-500">Pilih produk katalog, isi harga manual & qty</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeInvoiceModal()" aria-label="Tutup Form Invoice" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <form id="invoice-form" onsubmit="handleInvoiceSubmit(event)" class="space-y-3.5">
+                    <input type="hidden" id="edit-inv-id" value="">
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="inv-tanggal" class="block text-xs font-bold text-slate-700 mb-1">Tanggal</label>
+                            <input type="date" id="inv-tanggal" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-blue-500 transition">
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label for="inv-nomor" class="block text-xs font-bold text-slate-700">No. Invoice</label>
+                                <button type="button" onclick="generateAutoInvoiceNumber()" class="text-[10px] font-extrabold text-blue-600 hover:text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md transition">
+                                    Auto
+                                </button>
+                            </div>
+                            <input type="text" id="inv-nomor" required placeholder="INV-HS-2026-0001" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-extrabold text-slate-800 uppercase focus:outline-none focus:bg-white focus:border-blue-500 transition">
+                        </div>
+                    </div>
+
+                    <!-- Data Pelanggan -->
+                    <div class="bg-slate-50/90 rounded-2xl p-3 border border-slate-200/80 space-y-2.5">
+                        <span class="text-[10px] font-extrabold text-blue-700 uppercase tracking-wider block">Data Pelanggan</span>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div class="relative">
+                                <label for="inv-customer" class="block text-[11px] font-bold text-slate-700 mb-1">Nama Pelanggan</label>
+                                <input type="text" id="inv-customer" autocomplete="off" oninput="renderInvCustomerSuggestions()" onfocus="renderInvCustomerSuggestions()" required placeholder="Ketik nama pelanggan..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-500 transition">
+                                <div id="inv-customer-suggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-blue-200 rounded-2xl shadow-xl max-h-40 overflow-y-auto z-30 divide-y divide-slate-100"></div>
+                            </div>
+                            <div>
+                                <label for="inv-wa" class="block text-[11px] font-bold text-slate-700 mb-1">No. WA / Telepon</label>
+                                <input type="tel" inputmode="tel" id="inv-wa" placeholder="081234567890" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 tabular-nums focus:outline-none focus:border-blue-500 transition">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="inv-alamat" class="block text-[11px] font-bold text-slate-700 mb-1">Alamat Pelanggan</label>
+                            <textarea id="inv-alamat" rows="2" placeholder="Masukkan alamat lengkap pelanggan..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-blue-500 transition resize-none"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Item Produk dari Menu Produk + Harga Manual + Qty -->
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <span class="text-xs font-extrabold text-slate-800 block">Item Produk & Jasa</span>
+                                <span id="inv-active-discount-hint" class="text-[10px] font-bold text-blue-600">Mode Diskon: No Discount</span>
+                            </div>
+                            <button type="button" onclick="addInvoiceItemRow()" class="inline-flex items-center gap-1 text-[11px] font-extrabold text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-xl transition">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                <span>Tambah Item</span>
+                            </button>
+                        </div>
+
+                        <div id="inv-items-container" class="space-y-2.5">
+                        </div>
+                    </div>
+
+                    <!-- Diskon On Total (Tampil jika mode diskon = On Total) -->
+                    <div id="inv-on-total-discount-box" class="hidden rounded-2xl p-3 bg-amber-50/80 border border-amber-200 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-extrabold text-amber-900">Diskon Keseluruhan (On Total)</span>
+                            <select id="inv-total-discount-type" onchange="updateInvoiceGrandTotalDisplay()" class="bg-white border border-amber-300 rounded-lg px-2 py-1 text-[11px] font-extrabold text-slate-800">
+                                <option value="percent">Persen (%)</option>
+                                <option value="nominal">Nominal (Rp)</option>
+                            </select>
+                        </div>
+                        <div class="relative">
+                            <input type="text" inputmode="decimal" id="inv-total-discount-val" oninput="updateInvoiceGrandTotalDisplay()" placeholder="Contoh: 5 atau 50000" class="w-full bg-white border border-amber-300 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-800 tabular-nums focus:outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+
+                    <!-- Ringkasan Sub Total, Diskon & Grand Total -->
+                    <div class="rounded-2xl p-3.5 bg-blue-50/90 border border-blue-200 space-y-1.5">
+                        <div class="flex items-center justify-between text-[11px] text-slate-600">
+                            <span>Sub Total (<span id="inv-total-items-label">0 item • Qty 0</span>)</span>
+                            <span id="inv-sub-total" class="font-bold tabular-nums">Rp 0</span>
+                        </div>
+                        <div id="inv-discount-summary-row" class="hidden flex items-center justify-between text-[11px] text-rose-600 font-bold">
+                            <span id="inv-discount-summary-label">Discount</span>
+                            <span id="inv-discount-summary-val" class="tabular-nums">— Rp 0</span>
+                        </div>
+                        <div class="flex items-center justify-between pt-1.5 border-t border-blue-200">
+                            <span class="text-xs font-extrabold text-blue-950 uppercase tracking-wider">GRAND TOTAL</span>
+                            <span id="inv-grand-total" class="text-lg font-extrabold text-blue-700 tabular-nums">Rp 0</span>
+                        </div>
+                    </div>
+
+                    <!-- Status Pembayaran & Opsi Catat ke Riwayat Penjualan -->
+                    <div class="space-y-2.5 pt-0.5">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Status Pembayaran</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="inv-status" value="Belum Lunas" checked class="peer sr-only">
+                                    <div class="text-center py-2 px-2 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-amber-500 peer-checked:text-white peer-checked:border-amber-500 transition">
+                                        • Belum Lunas
+                                    </div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="inv-status" value="LUNAS" class="peer sr-only">
+                                    <div class="text-center py-2 px-2 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-emerald-600 peer-checked:text-white peer-checked:border-emerald-600 transition">
+                                        ✓ LUNAS
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <label class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 cursor-pointer">
+                            <input type="checkbox" id="inv-sync-order" checked class="rounded text-blue-600 focus:ring-blue-500">
+                            <span class="text-[11px] font-semibold text-slate-700">Otomatis catat ke Riwayat Penjualan (Sumber: Invoice)</span>
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2.5 pt-1">
+                        <button type="button" onclick="closeInvoiceModal()" class="col-span-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl text-xs transition">
+                            Batal
+                        </button>
+                        <button type="submit" class="col-span-2 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-extrabold py-3 rounded-xl text-xs sm:text-sm shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition">
+                            <i data-lucide="file-check-2" class="w-4 h-4"></i>
+                            <span id="inv-submit-text">Simpan & Lihat PDF</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ==================== MODAL PENGATURAN INVOICE ==================== -->
+        <div id="invoice-settings-modal" class="hidden fixed sm:absolute inset-0 z-50 flex items-end sm:items-center justify-center">
+            <div onclick="closeInvoiceSettingsModal()" class="absolute inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"></div>
+
+            <div class="relative w-full max-w-[480px] bg-white rounded-t-[28px] sm:rounded-3xl p-5 pb-6 shadow-2xl border-t sm:border border-slate-200/80 sheet-slide-up max-h-[92vh] overflow-y-auto no-scrollbar z-10">
+                <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-3.5 sm:hidden"></div>
+
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                            <i data-lucide="settings" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-sm font-extrabold text-slate-900 leading-tight">Pengaturan Invoice</h2>
+                            <p class="text-[11px] font-medium text-slate-500">Atur diskon, signature galeri & info perusahaan</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeInvoiceSettingsModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <form onsubmit="handleInvoiceSettingsSubmit(event)" class="space-y-4">
+                    <!-- 1. Pengaturan Mode Diskon -->
+                    <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 space-y-2">
+                        <label class="block text-xs font-extrabold text-slate-800">1. Pengaturan Diskon Invoice</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="set-inv-discount" value="none" class="peer sr-only">
+                                <div class="text-center py-2 px-1.5 rounded-xl border border-slate-200 bg-white text-[11px] font-bold text-slate-600 peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600 transition">
+                                    No Discount
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="set-inv-discount" value="per_item" class="peer sr-only">
+                                <div class="text-center py-2 px-1.5 rounded-xl border border-slate-200 bg-white text-[11px] font-bold text-slate-600 peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600 transition">
+                                    Per Item
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="set-inv-discount" value="on_total" class="peer sr-only">
+                                <div class="text-center py-2 px-1.5 rounded-xl border border-slate-200 bg-white text-[11px] font-bold text-slate-600 peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600 transition">
+                                    On Total
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- 2. Signature Ambil dari Foto Galeri -->
+                    <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <label class="block text-xs font-extrabold text-slate-800">2. Signature (Tanda Tangan / Stempel)</label>
+                            <button type="button" onclick="clearInvoiceSignature()" class="text-[10px] font-bold text-rose-600 hover:underline">Hapus TTD</button>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div class="w-28 h-16 rounded-xl bg-white border border-dashed border-slate-300 flex items-center justify-center overflow-hidden p-1 shrink-0">
+                                <img id="set-inv-sig-preview" src="" alt="Preview Signature" class="hidden max-h-full max-w-full object-contain">
+                                <span id="set-inv-sig-empty" class="text-[10px] text-slate-400 text-center">Belum ada TTD</span>
+                            </div>
+                            <div class="flex-1">
+                                <label class="w-full py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition">
+                                    <i data-lucide="image" class="w-4 h-4"></i>
+                                    <span>Ambil dari Foto Galeri</span>
+                                    <input type="file" id="set-inv-sig-file" accept="image/*" onchange="handleSignatureGalleryUpload(event)" class="hidden">
+                                </label>
+                                <p class="text-[10px] text-slate-500 mt-1">Gunakan foto tanda tangan berlatar putih/transparan.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3. Info Perusahaan & Detail Bawah Invoice -->
+                    <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5">
+                        <label class="block text-xs font-extrabold text-slate-800">3. Info Perusahaan & Pembayaran</label>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-600 mb-1">Nama Perusahaan</label>
+                                <input type="text" id="set-comp-name" required class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-600 mb-1">Tagline Logo</label>
+                                <input type="text" id="set-comp-tagline" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 mb-1">Alamat Perusahaan</label>
+                            <input type="text" id="set-comp-address" required class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-600 mb-1">No. Telepon / WA</label>
+                                <input type="text" id="set-comp-phone" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-600 mb-1">Email Perusahaan</label>
+                                <input type="email" id="set-comp-email" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 mb-1">Payment Instructions (Rekening)</label>
+                            <textarea id="set-comp-payment" rows="3" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 resize-none"></textarea>
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 mb-1">Terms & Conditions</label>
+                            <textarea id="set-comp-terms" rows="4" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 resize-none"></textarea>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-600 mb-1">Teks Penutup (For, ...)</label>
+                                <input type="text" id="set-comp-for" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-600 mb-1">Label Jabatan TTD</label>
+                                <input type="text" id="set-comp-siglabel" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2.5 pt-1">
+                        <button type="button" onclick="closeInvoiceSettingsModal()" class="col-span-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl text-xs transition">
+                            Batal
+                        </button>
+                        <button type="submit" class="col-span-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold py-3 rounded-xl text-xs shadow-md transition">
+                            Simpan Pengaturan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ==================== MODAL PREVIEW & EXPORT PDF INVOICE (SESUAI DESAIN GAMBAR) ==================== -->
+        <div id="invoice-preview-modal" class="hidden fixed sm:absolute inset-0 z-50 flex items-end sm:items-center justify-center">
+            <div onclick="closeInvoicePreviewModal()" class="no-print absolute inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"></div>
+
+            <div class="relative w-full max-w-[540px] bg-white rounded-t-[28px] sm:rounded-3xl shadow-2xl border-t sm:border border-slate-200/80 sheet-slide-up max-h-[95vh] flex flex-col z-10 overflow-hidden">
+                <!-- Header Aksi Modal -->
+                <div class="no-print bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="file-check-2" class="w-4 h-4 text-sky-400"></i>
+                        <span class="text-xs font-extrabold tracking-tight">Preview Invoice Resmi</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="exportInvoiceToPDF()" class="bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm transition">
+                            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                            <span>Export PDF</span>
+                        </button>
+                        <button type="button" onclick="closeInvoicePreviewModal()" aria-label="Tutup Preview Invoice" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Lembar Dokumen Invoice Persis Seperti Contoh Gambar -->
+                <div id="invoice-print-sheet" class="p-5 sm:p-7 overflow-y-auto bg-white text-slate-900 space-y-5 text-[11px]">
+                    <!-- 1. Header Atas: Logo Kiri | Nama & Alamat Perusahaan Tengah | INVOICE Kanan -->
+                    <div class="grid grid-cols-12 items-start gap-2 pb-3 border-b border-slate-200">
+                        <div class="col-span-3 pt-0.5">
+                            <div class="leading-none">
+                                <span class="text-[13px] font-black tracking-tighter text-slate-900 block">HOME<span class="text-blue-800">SECURE</span></span>
+                                <span id="pdf-comp-tagline" class="text-[6.5px] font-semibold text-slate-500 block mt-0.5 leading-tight">The Best Partner in Your Smart Home</span>
+                            </div>
+                        </div>
+
+                        <div class="col-span-6 text-center">
+                            <h3 id="pdf-comp-name" class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">Home Security</h3>
+                            <p id="pdf-comp-address" class="text-[9.5px] text-slate-600 leading-snug mt-0.5">Jl. Sadang No.322 Cinunuk Kec. Cileunyi Kab.Bandung Jawa Barat</p>
+                            <div class="flex items-center justify-center gap-2.5 flex-wrap text-[9.5px] text-slate-700 mt-1">
+                                <span id="pdf-comp-phone" class="inline-flex items-center gap-1">📱 085175489495</span>
+                                <span id="pdf-comp-email" class="inline-flex items-center gap-1">✉️ info.homesecure.id@gmail.com</span>
+                            </div>
+                        </div>
+
+                        <div class="col-span-3 text-right pt-0.5">
+                            <span class="text-base sm:text-xl font-black text-slate-900 tracking-wide">INVOICE</span>
+                        </div>
+                    </div>
+
+                    <!-- 2. BILL TO (Kiri) & Invoice# / Invoice Date (Kanan) -->
+                    <div class="flex items-start justify-between gap-4">
+                        <div class="min-w-0 flex-1">
+                            <span class="text-[9.5px] font-extrabold text-slate-700 uppercase tracking-wider block">BILL TO</span>
+                            <p id="pdf-inv-customer" class="text-xs sm:text-sm font-extrabold text-slate-900 mt-0.5">Nama Pelanggan</p>
+                            <p id="pdf-inv-alamat" class="text-[10px] text-slate-700 mt-0.5 leading-snug">Alamat pelanggan</p>
+                            <p id="pdf-inv-wa" class="text-[10px] text-slate-700 mt-0.5 tabular-nums">📱 +62 812-0000-0000</p>
+                        </div>
+
+                        <div class="shrink-0 text-right space-y-1">
+                            <div class="flex items-center justify-end gap-3">
+                                <span class="text-[10px] font-extrabold text-slate-800">Invoice#</span>
+                                <span id="pdf-inv-nomor" class="text-[10.5px] font-semibold text-slate-800 tabular-nums">INV-HS-2026-0001</span>
+                            </div>
+                            <div class="flex items-center justify-end gap-3">
+                                <span class="text-[10px] font-extrabold text-slate-800">Invoice Date:</span>
+                                <span id="pdf-inv-tanggal" class="text-[10.5px] font-semibold text-slate-800 tabular-nums">02-12-2026</span>
+                            </div>
+                            <div class="pt-1">
+                                <span id="pdf-inv-status" class="inline-block text-[9px] font-black px-2 py-0.5 rounded-sm bg-amber-100 text-amber-800 border border-amber-300">
+                                    BELUM LUNAS
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3. Tabel Item: # | DESCRIPTION | QTY | PRICE | TOTAL -->
+                    <div>
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100/90 border-y border-slate-300 text-[9.5px] font-extrabold text-slate-900 uppercase">
+                                    <th class="py-2 px-2 w-7 text-center">#</th>
+                                    <th class="py-2 px-2">DESCRIPTION</th>
+                                    <th class="py-2 px-2 w-12 text-center">QTY</th>
+                                    <th id="pdf-th-discount" class="hidden py-2 px-2 text-right">DISC</th>
+                                    <th class="py-2 px-2 text-right">PRICE</th>
+                                    <th class="py-2 px-2 text-right">TOTAL</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pdf-inv-items-body" class="divide-y divide-slate-200 border-b border-slate-300 text-[10.5px]">
+                            </tbody>
+                        </table>
+
+                        <!-- 4. Ringkasan Kanan: SUB TOTAL, DISCOUNT, GRAND TOTAL -->
+                        <div class="flex justify-end mt-1">
+                            <div class="w-64 sm:w-72 text-[10.5px]">
+                                <div class="flex items-center justify-between py-1.5 px-2">
+                                    <span class="font-semibold text-slate-700">SUB TOTAL</span>
+                                    <span id="pdf-inv-subtotal" class="font-semibold text-slate-800 tabular-nums">Rp 0,00</span>
+                                </div>
+                                <div id="pdf-inv-discount-row" class="hidden flex items-center justify-between py-1.5 px-2">
+                                    <span id="pdf-inv-discount-label" class="font-semibold text-slate-700">DISCOUNT</span>
+                                    <span id="pdf-inv-discount-val" class="font-semibold text-slate-800 tabular-nums">— Rp 0,00</span>
+                                </div>
+                                <div class="flex items-center justify-between py-2 px-2 bg-slate-100 border-y border-slate-400 font-extrabold text-slate-950 text-xs">
+                                    <span>GRAND TOTAL</span>
+                                    <span id="pdf-inv-grand-total" class="tabular-nums">Rp 0,00</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 5. Bagian Bawah: TERMS & CONDITIONS (Kiri) & PAYMENT INSTRUCTIONS + SIGNATURE (Kanan) -->
+                    <div class="grid grid-cols-12 gap-4 pt-3">
+                        <div class="col-span-6 space-y-1">
+                            <h4 class="text-[10px] font-extrabold text-slate-900 uppercase">TERMS & CONDITIONS:</h4>
+                            <div id="pdf-comp-terms" class="text-[9.5px] text-slate-700 leading-relaxed whitespace-pre-line"></div>
+                        </div>
+
+                        <div class="col-span-6 flex flex-col justify-between space-y-4">
+                            <div class="space-y-1">
+                                <h4 class="text-[10px] font-extrabold text-slate-900 uppercase">PAYMENT INSTRUCTIONS</h4>
+                                <div id="pdf-comp-payment" class="text-[9.5px] text-slate-700 leading-relaxed whitespace-pre-line"></div>
+                            </div>
+
+                            <div class="text-right pt-2">
+                                <p id="pdf-comp-for" class="text-[10.5px] font-extrabold text-slate-900">For, HOME SECURITY</p>
+                                <div class="h-16 flex items-center justify-end my-1">
+                                    <img id="pdf-comp-signature-img" src="" alt="Authorized Signature" class="hidden max-h-16 max-w-[150px] object-contain ml-auto">
+                                </div>
+                                <p id="pdf-comp-siglabel" class="text-[9.5px] font-semibold text-slate-700 uppercase tracking-wide">AUTHORIZED SIGNATURE</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer Tombol di Mobile -->
+                <div class="no-print bg-slate-50 border-t border-slate-200 px-4 py-3 grid grid-cols-2 gap-2.5 shrink-0">
+                    <button type="button" id="pdf-share-wa-btn" class="py-2.5 px-3 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                        <span>Kirim Rincian WA</span>
+                    </button>
+                    <button type="button" onclick="exportInvoiceToPDF()" class="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>Simpan / Cetak PDF</span>
                     </button>
                 </div>
             </div>
@@ -860,9 +1438,10 @@
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
+                        <div class="relative">
                             <label for="sched-customer" class="block text-xs font-bold text-slate-700 mb-1">Nama Customer</label>
-                            <input type="text" id="sched-customer" required placeholder="Contoh: Bpk. Budi Santoso" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition">
+                            <input type="text" id="sched-customer" autocomplete="off" oninput="renderCustomerSuggestions()" onfocus="renderCustomerSuggestions()" required placeholder="Ketik nama customer (sugesti otomatis)..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition">
+                            <div id="sched-customer-suggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-blue-200 rounded-2xl shadow-xl max-h-44 overflow-y-auto z-30 divide-y divide-slate-100"></div>
                         </div>
                         <div>
                             <label for="sched-wa" class="block text-xs font-bold text-slate-700 mb-1">No. WA</label>
@@ -1192,8 +1771,8 @@
                 <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
                     <i data-lucide="trash-2" class="w-6 h-6"></i>
                 </div>
-                <h3 class="text-base font-extrabold text-slate-900">Hapus Data Order?</h3>
-                <p id="delete-modal-desc" class="text-xs text-slate-500 mt-1.5">Data order yang dihapus tidak dapat dikembalikan.</p>
+                <h3 class="text-base font-extrabold text-slate-900">Hapus Data?</h3>
+                <p id="delete-modal-desc" class="text-xs text-slate-500 mt-1.5">Data yang dihapus tidak dapat dikembalikan.</p>
                 <div class="grid grid-cols-2 gap-2.5 mt-5">
                     <button type="button" onclick="closeDeleteModal()" class="py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition">Batal</button>
                     <button type="button" id="confirm-delete-btn" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-bold text-white shadow-sm transition">Ya, Hapus</button>
@@ -1250,218 +1829,88 @@
         const SCHEDULE_STORAGE_KEY = 'homesecure_schedules_v1';
         const PRODUCT_STORAGE_KEY = 'homesecure_products_v1';
         const CATEGORY_STORAGE_KEY = 'homesecure_product_categories_v1';
+        const CRM_STORAGE_KEY = 'homesecure_crm_customers_v1';
+        const INVOICE_STORAGE_KEY = 'homesecure_invoices_v1';
+        const INVOICE_SETTINGS_KEY = 'homesecure_invoice_settings_v1';
         let orders = [];
         let schedules = [];
         let products = [];
+        let crmCustomers = [];
+        let invoices = [];
+        let invoiceFormItems = [];
+        let tempSignatureDataUrl = '';
+        let invoiceSettings = {
+            discountMode: 'none', // 'none' | 'per_item' | 'on_total'
+            signatureDataUrl: '',
+            companyName: 'Home Security',
+            companyTagline: 'The Best Partner in Your Smart Home',
+            companyAddress: 'Jl. Sadang No.322 Cinunuk Kec. Cileunyi Kab.Bandung Jawa Barat',
+            companyPhone: '085175489495',
+            companyEmail: 'info.homesecure.id@gmail.com',
+            paymentInstructions: '● Bank BCA : 283-2727-424\n● Bank Mandiri : 1310.0228.521.58\nAn. NINDY NURAISHA ( OWNER )',
+            termsConditions: '• Garansi Unit 1 Tahun\n*Garansi Hangus Jika Terbakar / Human Error\n*Garansi Yang tidak Tersentuh Tangan\n• S&K Payment Metode:\n• Pembayaran DP50% atau Full Payment\n• Pembayaran Hanya Melalui 1 Rekening:',
+            forCompanyText: 'For, HOME SECURITY',
+            signatureLabel: 'AUTHORIZED SIGNATURE'
+        };
         let productCategories = ['SMART LOCK', 'ACCESS DOOR'];
         let activeSourceFilter = 'Semua';
         let activeScheduleFilter = 'Semua';
         let activeProductCategoryFilter = 'Semua';
         let activeCatalogCategoryFilter = 'Semua';
+        let isPublicCatalogMode = false;
         let currentProductPhotoData = '';
-        let isModalVisible = false;
         let pendingDeleteId = null;
         let pendingDeleteType = 'order';
         let annualChartInstance = null;
-        let isPublicCatalogMode = false;
+        let isModalVisible = false;
         let deferredInstallPrompt = null;
 
-        // Data contoh produk awal
+        function getTodayISO() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset();
+            const localDate = new Date(now.getTime() - (offset * 60 * 1000));
+            return localDate.toISOString().split('T')[0];
+        }
+
+        function safeRefreshIcons() {
+            if (typeof lucide !== 'undefined' && lucide.createIcons) {
+                lucide.createIcons();
+            }
+        }
+
         const sampleProducts = [
             {
                 id: 'PRD-1',
-                nama: 'HOME SECURE Smart Lock X5 Pro',
+                nama: 'Smart Door Lock Fingerprint Card PIN HS-FP01 - Non WiFi',
                 kategori: 'SMART LOCK',
-                harga: 1850000,
-                deskripsi: 'Smart door lock 6-in-1 (Fingerprint, PIN, Kartu RFID, Kunci Manual, Aplikasi HP & Face Unlock). Cocok untuk pintu kayu & baja.',
-                foto: 'https://placehold.co/400x300/1e3a8a/ffffff?text=SMART+LOCK+X5',
+                harga: 450000,
+                deskripsi: 'Administrator: 10 Akses\nPengguna: 100 Akses\nBaterai AA / Daya Darurat USB Type C (5VDC)\nNon App',
+                foto: 'https://placehold.co/400x400/1e3a8a/ffffff?text=Smart+Lock',
                 active: true
             },
             {
                 id: 'PRD-2',
-                nama: 'HOME SECURE Access Door Reader RFID',
+                nama: 'Pemasangan dan Instalasi Smart Door Lock',
                 kategori: 'ACCESS DOOR',
-                harga: 1250000,
-                deskripsi: 'Paket lengkap Access Control pintu kaca/kayu kantor (Reader RFID + Magnetic Lock 280kg + Exit Button + Power Supply).',
-                foto: 'https://placehold.co/400x300/0284c7/ffffff?text=ACCESS+DOOR',
+                harga: 350000,
+                deskripsi: 'Jasa pemasangan dan instalasi lengkap oleh teknisi profesional HOME SECURE.',
+                foto: 'https://placehold.co/400x400/0284c7/ffffff?text=Instalasi',
                 active: true
             }
         ];
 
-        const sampleOrders = [
-            { id: '101', tanggal: '2026-01-14', noOrder: 'SHP-260114-101', modal: 620000, hargaJual: 950000, profit: 330000, sumber: 'Shopee', status: 'Selesai' },
-            { id: '102', tanggal: '2026-02-19', noOrder: 'TT-260219-204', modal: 780000, hargaJual: 1180000, profit: 400000, sumber: 'Tiktokshop', status: 'Selesai' },
-            { id: '103', tanggal: '2026-03-11', noOrder: 'INV-2026-003', modal: 950000, hargaJual: 1420000, profit: 470000, sumber: 'Invoice', status: 'Selesai' },
-            { id: '104', tanggal: '2026-04-22', noOrder: 'SHP-260422-319', modal: 840000, hargaJual: 1290000, profit: 450000, sumber: 'Shopee', status: 'Selesai' },
-            { id: '105', tanggal: '2026-05-16', noOrder: 'TT-260516-412', modal: 1120000, hargaJual: 1690000, profit: 570000, sumber: 'Tiktokshop', status: 'Selesai' },
-            { id: '106', tanggal: '2026-06-25', noOrder: 'SHP-260625-508', modal: 980000, hargaJual: 1480000, profit: 500000, sumber: 'Shopee', status: 'Selesai' },
-            { id: '107', tanggal: '2026-07-18', noOrder: 'INV-2026-007', modal: 1250000, hargaJual: 1890000, profit: 640000, sumber: 'Invoice', status: 'Proses' },
-            { id: '108', tanggal: '2026-08-17', noOrder: 'TT-260817-817', modal: 1450000, hargaJual: 2250000, profit: 800000, sumber: 'Tiktokshop', status: 'Selesai' },
-            { id: '109', tanggal: '2026-09-21', noOrder: 'SHP-260921-614', modal: 1180000, hargaJual: 1760000, profit: 580000, sumber: 'Shopee', status: 'Selesai' },
-            { id: '110', tanggal: '2026-10-12', noOrder: 'LNY-261012-702', modal: 1320000, hargaJual: 1980000, profit: 660000, sumber: 'Lainnya', status: 'Selesai' },
-            { id: '111', tanggal: '2026-11-29', noOrder: '2611256VW7KFGK', modal: 7500, hargaJual: 30000, profit: 22500, sumber: 'Shopee', status: 'Selesai' },
-            { id: '112', tanggal: getTodayISO(), noOrder: 'TT-261201-884', modal: 850000, hargaJual: 1390000, profit: 540000, sumber: 'Tiktokshop', status: 'Proses' },
-            { id: '113', tanggal: getTodayISO(), noOrder: 'SHP-261201-412', modal: 640000, hargaJual: 980000, profit: 340000, sumber: 'Shopee', status: 'Selesai' }
-        ];
-
-        // ==================== MODE PUBLIK CUSTOMER (?mode=katalog) ====================
-        function encodeCatalogPayload(prodList) {
-            try {
-                // Hanya sertakan produk yang berstatus ON (active !== false) ke dalam link katalog customer
-                const activeProducts = prodList.filter(p => p.active !== false);
-                const compact = activeProducts.map(p => ({
-                    n: p.nama,
-                    k: p.kategori,
-                    h: p.harga,
-                    d: p.deskripsi,
-                    f: (p.foto && p.foto.startsWith('http')) ? p.foto : ''
-                }));
-                const jsonStr = JSON.stringify(compact);
-                return btoa(unescape(encodeURIComponent(jsonStr)));
-            } catch (e) {
-                return '';
-            }
-        }
-
-        function decodeCatalogPayload(encodedStr) {
-            try {
-                const jsonStr = decodeURIComponent(escape(atob(encodedStr)));
-                const parsed = JSON.parse(jsonStr);
-                if (!Array.isArray(parsed)) return null;
-                return parsed.map((item, idx) => ({
-                    id: 'PUB-' + idx,
-                    nama: item.n || 'Produk HOME SECURE',
-                    kategori: item.k || 'SMART LOCK',
-                    harga: Number(item.h) || 0,
-                    deskripsi: item.d || '',
-                    foto: item.f || `https://placehold.co/400x400/1e3a8a/ffffff?text=${encodeURIComponent(item.k || 'PRODUK')}`,
-                    active: true
-                }));
-            } catch (e) {
-                return null;
-            }
-        }
-
-        function getCustomerCatalogURL() {
-            const baseUrl = window.location.origin + window.location.pathname;
-            const payload = encodeCatalogPayload(products);
-            return payload ? `${baseUrl}?mode=katalog&p=${encodeURIComponent(payload)}` : `${baseUrl}?mode=katalog`;
-        }
-
-        function copyCustomerCatalogLink() {
-            const url = getCustomerCatalogURL();
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(url).then(() => {
-                    showToast('Link Katalog Customer berhasil disalin! Siap dikirim ke pelanggan.', 'success');
-                }).catch(() => {
-                    prompt('Salin link katalog khusus customer di bawah ini:', url);
-                });
-            } else {
-                prompt('Salin link katalog khusus customer di bawah ini:', url);
-            }
-        }
-
-        function shareCustomerCatalogLinkWA() {
-            const url = getCustomerCatalogURL();
-            const pesan = [
-                `🔐 *KATALOG RESMI HOME SECURE*`,
-                `Spesialis Smart Door Lock & Access Control System`,
-                ``,
-                `Silakan lihat daftar produk, foto & harga terbaru kami melalui link toko online berikut:`,
-                url
-            ].join('\n');
-            window.open(`https://wa.me/?text=${encodeURIComponent(pesan)}`, '_blank', 'noopener,noreferrer');
-            showToast('Membuka WhatsApp untuk mengirim link katalog customer...', 'success');
-        }
-
-        function activateCustomerLockdownMode() {
-            isPublicCatalogMode = true;
-            document.title = 'HOME SECURE Store - Katalog Produk Resmi';
-
-            // Hapus/sembunyikan permanen seluruh tampilan management admin agar customer tidak bisa mengaksesnya
-            const adminHeader = document.getElementById('admin-header');
-            const adminMain = document.getElementById('main-scroll-area');
-            const adminNav = document.getElementById('admin-bottom-nav');
-            const backBtn = document.getElementById('catalog-back-btn');
-            const manageBtn = document.getElementById('catalog-manage-btn');
-
-            if (adminHeader) adminHeader.remove();
-            if (adminMain) adminMain.remove();
-            if (adminNav) adminNav.remove();
-            if (backBtn) backBtn.classList.add('hidden');
-            if (manageBtn) manageBtn.classList.add('hidden');
-
-            // Tampilkan katalog toko online secara penuh
-            const overlay = document.getElementById('online-catalog-overlay');
-            if (overlay) {
-                overlay.classList.remove('hidden');
-            }
-        }
-
-        // ==================== UTILITAS TANGGAL & FORMAT RUPIAH ====================
-        function getTodayISO() {
-            const now = new Date();
-            const offset = now.getTimezoneOffset() * 60000;
-            return new Date(now - offset).toISOString().split('T')[0];
-        }
-
-        function formatDateIndo(isoDate) {
-            if (!isoDate) return '-';
-            const parts = isoDate.split('-');
-            if (parts.length !== 3) return isoDate;
-            const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-            return `${parts[2]} ${bulan[parseInt(parts[1], 10) - 1]} ${parts[0]}`;
-        }
-
-        function formatDateSlash(isoDate) {
-            if (!isoDate) return '-';
-            const parts = isoDate.split('-');
-            if (parts.length !== 3) return isoDate;
-            return `${parts[2]}/${parts[1]}/${parts[0]}`;
-        }
-
-        function formatRupiahWA(angka) {
-            const isNegative = angka < 0;
-            const formatted = Math.abs(Math.round(angka)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-            return isNegative ? `Rp. -${formatted}` : `Rp. ${formatted}`;
-        }
-
-        function formatRupiah(angka) {
-            const isNegative = angka < 0;
-            const formatted = new Intl.NumberFormat('id-ID', {
-                style: 'currency',
-                currency: 'IDR',
-                minimumFractionDigits: 0,
-                maximumFractionDigits: 0
-            }).format(Math.abs(angka));
-            return isNegative ? `-${formatted}` : formatted;
-        }
-
-        function parseCurrencyString(str) {
-            if (!str) return 0;
-            const cleaned = str.toString().replace(/[^0-9]/g, '');
-            return parseInt(cleaned, 10) || 0;
-        }
-
-        function formatInputNumber(num) {
-            if (!num && num !== 0) return '';
-            if (num === 0) return '';
-            return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-        }
-
-        // ==================== PENYIMPANAN LOCALSTORAGE ====================
         function loadOrders() {
             const saved = localStorage.getItem(STORAGE_KEY);
             if (saved) {
                 try {
-                    orders = JSON.parse(saved);
-                } catch (e) {
-                    orders = [...sampleOrders];
-                }
-            } else {
-                orders = [...sampleOrders];
-                saveOrders();
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed)) {
+                        orders = parsed;
+                        return;
+                    }
+                } catch (e) {}
             }
+            orders = [];
         }
 
         function saveOrders() {
@@ -1472,45 +1921,1233 @@
             const saved = localStorage.getItem(SCHEDULE_STORAGE_KEY);
             if (saved) {
                 try {
-                    schedules = JSON.parse(saved);
-                } catch (e) {
-                    schedules = [];
-                }
-            } else {
-                schedules = [
-                    {
-                        id: 'SCH-1',
-                        tanggal: getTodayISO(),
-                        jam: '10:00',
-                        customer: 'Bpk. Hendra Wijaya',
-                        noWa: '081234567890',
-                        alamat: 'Jl. Dago Pakar Permai No. 18, Bandung',
-                        agenda: 'Pemasangan Smartlock',
-                        biaya: 250000,
-                        status: 'Proses'
-                    },
-                    {
-                        id: 'SCH-2',
-                        tanggal: getTodayISO(),
-                        jam: '14:30',
-                        customer: 'PT. Maju Bersama',
-                        noWa: '085712345678',
-                        alamat: 'Ruko Paskal Hyper Square Blok B-12, Bandung',
-                        agenda: 'Pemasangan Access Door Lock',
-                        biaya: 350000,
-                        status: 'Selesai'
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed)) {
+                        schedules = parsed;
+                        return;
                     }
-                ];
-                saveSchedules();
+                } catch (e) {}
             }
+            schedules = [];
         }
 
         function saveSchedules() {
             localStorage.setItem(SCHEDULE_STORAGE_KEY, JSON.stringify(schedules));
         }
 
+        function decodeCatalogPayload(encodedStr) {
+            try {
+                const jsonStr = decodeURIComponent(escape(atob(encodedStr)));
+                const parsed = JSON.parse(jsonStr);
+                return Array.isArray(parsed) ? parsed : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function getCustomerCatalogShareUrl() {
+            const url = new URL(window.location.href);
+            url.searchParams.set('mode', 'katalog');
+            return url.toString();
+        }
+
+        function copyCustomerCatalogLink() {
+            const link = getCustomerCatalogShareUrl();
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(link).then(() => {
+                    showToast('Link Katalog Customer berhasil disalin!', 'success');
+                }).catch(() => {
+                    showToast('Link: ' + link, 'info');
+                });
+            } else {
+                showToast('Link: ' + link, 'info');
+            }
+        }
+
+        function shareCustomerCatalogLinkWA() {
+            const link = getCustomerCatalogShareUrl();
+            const pesan = `Halo, silakan cek Katalog Produk Resmi *HOME SECURE* melalui tautan berikut:\n${link}`;
+            window.open(`https://wa.me/?text=${encodeURIComponent(pesan)}`, '_blank', 'noopener,noreferrer');
+        }
+
+        function activateCustomerLockdownMode() {
+            isPublicCatalogMode = true;
+            const adminHeader = document.getElementById('admin-header');
+            const mainArea = document.getElementById('main-scroll-area');
+            const bottomNav = document.getElementById('admin-bottom-nav');
+            const backBtn = document.getElementById('catalog-back-btn');
+            const manageBtn = document.getElementById('catalog-manage-btn');
+
+            if (adminHeader) adminHeader.classList.add('hidden');
+            if (mainArea) mainArea.classList.add('hidden');
+            if (bottomNav) bottomNav.classList.add('hidden');
+            if (backBtn) backBtn.classList.add('hidden');
+            if (manageBtn) manageBtn.classList.add('hidden');
+
+            const overlay = document.getElementById('online-catalog-overlay');
+            if (overlay) overlay.classList.remove('hidden');
+        }
+
+        function formatRupiah(angka) {
+            const val = Number(angka) || 0;
+            const isNegative = val < 0;
+            const formatted = Math.abs(Math.round(val)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            return isNegative ? `-Rp ${formatted}` : `Rp ${formatted}`;
+        }
+
+        function formatInputNumber(angka) {
+            const val = Number(angka) || 0;
+            if (val === 0) return '';
+            return Math.round(val).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
+
+        function parseCurrencyString(str) {
+            if (!str) return 0;
+            const cleaned = String(str).replace(/[^\d]/g, '');
+            return parseInt(cleaned, 10) || 0;
+        }
+
+        function formatDateIndo(isoDate) {
+            if (!isoDate) return '-';
+            const bulanIndo = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const parts = isoDate.split('-');
+            if (parts.length !== 3) return isoDate;
+            const monthIdx = parseInt(parts[1], 10) - 1;
+            return `${parseInt(parts[2], 10)} ${bulanIndo[monthIdx] || parts[1]} ${parts[0]}`;
+        }
+
+        function formatDateSlash(isoDate) {
+            if (!isoDate) return '-';
+            const parts = isoDate.split('-');
+            if (parts.length !== 3) return isoDate;
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+
+        function formatDateDash(isoDate) {
+            if (!isoDate) return '-';
+            const parts = isoDate.split('-');
+            if (parts.length !== 3) return isoDate;
+            return `${parts[2]}-${parts[1]}-${parts[0]}`;
+        }
+
+        function formatRupiahInvoice(angka) {
+            const val = Number(angka) || 0;
+            const isNegative = val < 0;
+            const formatted = Math.abs(Math.round(val)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            return isNegative ? `-Rp ${formatted},00` : `Rp ${formatted},00`;
+        }
+
+        function formatRupiahWA(angka) {
+            const val = Number(angka) || 0;
+            const isNegative = val < 0;
+            const formatted = Math.abs(Math.round(val)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            return isNegative ? `-Rp ${formatted}` : `Rp ${formatted}`;
+        }
+
+        // ==================== INVOICE MANUAL, PENGATURAN & EXPORT PDF ====================
+        function loadInvoiceSettings() {
+            const saved = localStorage.getItem(INVOICE_SETTINGS_KEY);
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    if (parsed && typeof parsed === 'object') {
+                        invoiceSettings = { ...invoiceSettings, ...parsed };
+                    }
+                } catch (e) {}
+            }
+        }
+
+        function saveInvoiceSettings() {
+            localStorage.setItem(INVOICE_SETTINGS_KEY, JSON.stringify(invoiceSettings));
+        }
+
+        function openInvoiceSettingsModal() {
+            if (isPublicCatalogMode) return;
+            loadInvoiceSettings();
+            const modeRadio = document.querySelector(`input[name="set-inv-discount"][value="${invoiceSettings.discountMode || 'none'}"]`);
+            if (modeRadio) modeRadio.checked = true;
+
+            tempSignatureDataUrl = invoiceSettings.signatureDataUrl || '';
+            updateSignaturePreviewUI(tempSignatureDataUrl);
+
+            document.getElementById('set-comp-name').value = invoiceSettings.companyName || '';
+            document.getElementById('set-comp-tagline').value = invoiceSettings.companyTagline || '';
+            document.getElementById('set-comp-address').value = invoiceSettings.companyAddress || '';
+            document.getElementById('set-comp-phone').value = invoiceSettings.companyPhone || '';
+            document.getElementById('set-comp-email').value = invoiceSettings.companyEmail || '';
+            document.getElementById('set-comp-payment').value = invoiceSettings.paymentInstructions || '';
+            document.getElementById('set-comp-terms').value = invoiceSettings.termsConditions || '';
+            document.getElementById('set-comp-for').value = invoiceSettings.forCompanyText || '';
+            document.getElementById('set-comp-siglabel').value = invoiceSettings.signatureLabel || '';
+
+            document.getElementById('invoice-settings-modal').classList.remove('hidden');
+            safeRefreshIcons();
+        }
+
+        function closeInvoiceSettingsModal() {
+            document.getElementById('invoice-settings-modal').classList.add('hidden');
+        }
+
+        function updateSignaturePreviewUI(dataUrl) {
+            const imgEl = document.getElementById('set-inv-sig-preview');
+            const emptyEl = document.getElementById('set-inv-sig-empty');
+            if (!imgEl || !emptyEl) return;
+            if (dataUrl) {
+                imgEl.src = dataUrl;
+                imgEl.classList.remove('hidden');
+                emptyEl.classList.add('hidden');
+            } else {
+                imgEl.src = '';
+                imgEl.classList.add('hidden');
+                emptyEl.classList.remove('hidden');
+            }
+        }
+
+        function handleSignatureGalleryUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const maxW = 420;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxW) {
+                        h = Math.round((h * maxW) / w);
+                        w = maxW;
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    tempSignatureDataUrl = canvas.toDataURL('image/png');
+                    updateSignaturePreviewUI(tempSignatureDataUrl);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearInvoiceSignature() {
+            tempSignatureDataUrl = '';
+            const fileInput = document.getElementById('set-inv-sig-file');
+            if (fileInput) fileInput.value = '';
+            updateSignaturePreviewUI('');
+        }
+
+        function handleInvoiceSettingsSubmit(e) {
+            e.preventDefault();
+            const discountMode = document.querySelector('input[name="set-inv-discount"]:checked')?.value || 'none';
+            invoiceSettings = {
+                ...invoiceSettings,
+                discountMode,
+                signatureDataUrl: tempSignatureDataUrl,
+                companyName: document.getElementById('set-comp-name').value.trim() || 'Home Security',
+                companyTagline: document.getElementById('set-comp-tagline').value.trim(),
+                companyAddress: document.getElementById('set-comp-address').value.trim(),
+                companyPhone: document.getElementById('set-comp-phone').value.trim(),
+                companyEmail: document.getElementById('set-comp-email').value.trim(),
+                paymentInstructions: document.getElementById('set-comp-payment').value.trim(),
+                termsConditions: document.getElementById('set-comp-terms').value.trim(),
+                forCompanyText: document.getElementById('set-comp-for').value.trim() || 'For, HOME SECURITY',
+                signatureLabel: document.getElementById('set-comp-siglabel').value.trim() || 'AUTHORIZED SIGNATURE'
+            };
+            saveInvoiceSettings();
+            closeInvoiceSettingsModal();
+            showToast('Pengaturan Invoice berhasil disimpan!', 'success');
+        }
+
+        function loadInvoices() {
+            const saved = localStorage.getItem(INVOICE_STORAGE_KEY);
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed)) {
+                        invoices = parsed;
+                        return;
+                    }
+                } catch (e) {}
+            }
+            invoices = [];
+        }
+
+        function saveInvoices() {
+            localStorage.setItem(INVOICE_STORAGE_KEY, JSON.stringify(invoices));
+        }
+
+        function generateAutoInvoiceNumber() {
+            const yearPart = getTodayISO().slice(0, 4);
+            let candidate = '';
+            do {
+                const randPart = Math.floor(1000 + Math.random() * 9000);
+                candidate = `INV-HS-${yearPart}-${randPart}`;
+            } while (invoices.some(inv => (inv.nomor || '').toUpperCase() === candidate));
+            const inputEl = document.getElementById('inv-nomor');
+            if (inputEl) inputEl.value = candidate;
+        }
+
+        function renderInvCustomerSuggestions() {
+            const box = document.getElementById('inv-customer-suggestions');
+            const inputEl = document.getElementById('inv-customer');
+            if (!box || !inputEl) return;
+
+            const matches = getCustomerSuggestions(inputEl.value);
+            if (matches.length === 0) {
+                box.classList.add('hidden');
+                return;
+            }
+
+            box.innerHTML = matches.map(c => `
+                <button type="button" onmousedown="event.preventDefault(); applyInvCustomerSuggestion('${encodeURIComponent(c.id)}')" class="w-full text-left px-3 py-2 hover:bg-blue-50 transition flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <span class="text-xs font-extrabold text-slate-900 block truncate">${c.nama}</span>
+                        <span class="text-[10px] text-slate-500 block truncate">${c.noWa || '-'} • ${c.alamat || '-'}</span>
+                    </div>
+                    <span class="text-[10px] font-extrabold text-blue-600 shrink-0">Pilih</span>
+                </button>
+            `).join('');
+            box.classList.remove('hidden');
+        }
+
+        function applyInvCustomerSuggestion(encodedId) {
+            const id = decodeURIComponent(encodedId);
+            const customer = crmCustomers.find(c => String(c.id) === String(id));
+            if (!customer) return;
+            document.getElementById('inv-customer').value = customer.nama || '';
+            document.getElementById('inv-wa').value = customer.noWa || '';
+            document.getElementById('inv-alamat').value = customer.alamat || '';
+            const box = document.getElementById('inv-customer-suggestions');
+            if (box) box.classList.add('hidden');
+            showToast(`Data pelanggan "${customer.nama}" diisi otomatis`, 'success');
+        }
+
+        function addInvoiceItemRow(prefill = null) {
+            const defaultProd = products[0] || { id: '', nama: '', deskripsi: '', harga: 0 };
+            invoiceFormItems.push({
+                rowId: 'ROW-' + Date.now() + '-' + Math.floor(Math.random() * 10000),
+                productId: prefill ? (prefill.productId || '') : defaultProd.id,
+                nama: prefill ? (prefill.nama || '') : defaultProd.nama,
+                deskripsi: prefill ? (prefill.deskripsi || '') : (defaultProd.deskripsi || ''),
+                harga: prefill ? (Number(prefill.harga) || 0) : (Number(defaultProd.harga) || 0),
+                qty: prefill ? (Number(prefill.qty) || 1) : 1,
+                discountVal: prefill ? (Number(prefill.discountVal) || 0) : 0
+            });
+            renderInvoiceFormItems();
+        }
+
+        function removeInvoiceItemRow(rowId) {
+            if (invoiceFormItems.length <= 1) {
+                showToast('Minimal harus ada 1 item produk pada invoice.', 'error');
+                return;
+            }
+            invoiceFormItems = invoiceFormItems.filter(r => r.rowId !== rowId);
+            renderInvoiceFormItems();
+        }
+
+        function handleInvoiceProductSelect(rowId, selectedProdId) {
+            const row = invoiceFormItems.find(r => r.rowId === rowId);
+            if (!row) return;
+            row.productId = selectedProdId;
+            if (selectedProdId === 'CUSTOM') {
+                row.nama = '';
+                row.deskripsi = '';
+                row.harga = 0;
+            } else {
+                const foundProd = products.find(p => String(p.id) === String(selectedProdId));
+                if (foundProd) {
+                    row.nama = foundProd.nama;
+                    row.deskripsi = foundProd.deskripsi || '';
+                    row.harga = Number(foundProd.harga) || 0;
+                }
+            }
+            renderInvoiceFormItems();
+        }
+
+        function handleInvoiceItemFieldChange(rowId, field, value) {
+            const row = invoiceFormItems.find(r => r.rowId === rowId);
+            if (!row) return;
+            if (field === 'nama') {
+                row.nama = value;
+            } else if (field === 'deskripsi') {
+                row.deskripsi = value;
+            } else if (field === 'harga') {
+                row.harga = parseCurrencyString(value);
+                const inputEl = document.getElementById(`inv-item-harga-${rowId}`);
+                if (inputEl) inputEl.value = formatInputNumber(row.harga);
+            } else if (field === 'qty') {
+                const parsedQty = parseInt(value, 10);
+                row.qty = parsedQty > 0 ? parsedQty : 1;
+            } else if (field === 'discountVal') {
+                row.discountVal = parseCurrencyString(value);
+                const discEl = document.getElementById(`inv-item-disc-${rowId}`);
+                if (discEl) discEl.value = formatInputNumber(row.discountVal);
+            }
+
+            const gross = (Number(row.harga) || 0) * (Number(row.qty) || 1);
+            const itemDisc = invoiceSettings.discountMode === 'per_item' ? Math.min(gross, Number(row.discountVal) || 0) : 0;
+            const subtotalEl = document.getElementById(`inv-item-sub-${rowId}`);
+            if (subtotalEl) {
+                subtotalEl.textContent = formatRupiah(Math.max(0, gross - itemDisc));
+            }
+            updateInvoiceGrandTotalDisplay();
+        }
+
+        function calculateInvoiceTotals(itemsList, discountMode, totalDiscType = 'percent', totalDiscRaw = 0) {
+            let subTotal = 0;
+            let perItemDiscountTotal = 0;
+
+            itemsList.forEach(r => {
+                const gross = (Number(r.harga) || 0) * (Number(r.qty) || 1);
+                subTotal += gross;
+                if (discountMode === 'per_item') {
+                    perItemDiscountTotal += Math.min(gross, Number(r.discountVal) || 0);
+                }
+            });
+
+            let discountAmount = 0;
+            let discountLabel = 'DISCOUNT';
+
+            if (discountMode === 'per_item' && perItemDiscountTotal > 0) {
+                discountAmount = perItemDiscountTotal;
+                discountLabel = 'DISCOUNT (Per Item)';
+            } else if (discountMode === 'on_total') {
+                const numVal = parseFloat(String(totalDiscRaw).replace(',', '.')) || 0;
+                if (numVal > 0) {
+                    if (totalDiscType === 'percent') {
+                        const pct = Math.min(100, numVal);
+                        discountAmount = Math.round((subTotal * pct) / 100);
+                        discountLabel = `DISCOUNT (${pct.toFixed(2).replace('.', ',')}%)`;
+                    } else {
+                        discountAmount = Math.min(subTotal, Math.round(numVal));
+                        discountLabel = 'DISCOUNT';
+                    }
+                }
+            }
+
+            const grandTotal = Math.max(0, subTotal - discountAmount);
+            return { subTotal, discountAmount, discountLabel, grandTotal };
+        }
+
+        function updateInvoiceGrandTotalDisplay() {
+            const totalQty = invoiceFormItems.reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
+            const mode = invoiceSettings.discountMode || 'none';
+            const totalDiscType = document.getElementById('inv-total-discount-type')?.value || 'percent';
+            const totalDiscVal = document.getElementById('inv-total-discount-val')?.value || 0;
+
+            const { subTotal, discountAmount, discountLabel, grandTotal } = calculateInvoiceTotals(
+                invoiceFormItems,
+                mode,
+                totalDiscType,
+                totalDiscVal
+            );
+
+            const labelEl = document.getElementById('inv-total-items-label');
+            const subEl = document.getElementById('inv-sub-total');
+            const discRowEl = document.getElementById('inv-discount-summary-row');
+            const discLabelEl = document.getElementById('inv-discount-summary-label');
+            const discValEl = document.getElementById('inv-discount-summary-val');
+            const totalEl = document.getElementById('inv-grand-total');
+
+            if (labelEl) labelEl.textContent = `${invoiceFormItems.length} item • Qty ${totalQty}`;
+            if (subEl) subEl.textContent = formatRupiah(subTotal);
+
+            if (discRowEl) {
+                if (discountAmount > 0) {
+                    discRowEl.classList.remove('hidden');
+                    if (discLabelEl) discLabelEl.textContent = discountLabel;
+                    if (discValEl) discValEl.textContent = `— ${formatRupiah(discountAmount)}`;
+                } else {
+                    discRowEl.classList.add('hidden');
+                }
+            }
+
+            if (totalEl) totalEl.textContent = formatRupiah(grandTotal);
+        }
+
+        function renderInvoiceFormItems() {
+            const container = document.getElementById('inv-items-container');
+            if (!container) return;
+
+            const mode = invoiceSettings.discountMode || 'none';
+            const hintEl = document.getElementById('inv-active-discount-hint');
+            if (hintEl) {
+                const modeNames = { none: 'No Discount', per_item: 'Diskon Per Item', on_total: 'Diskon On Total' };
+                hintEl.textContent = `Mode Diskon: ${modeNames[mode] || 'No Discount'}`;
+            }
+
+            const onTotalBox = document.getElementById('inv-on-total-discount-box');
+            if (onTotalBox) {
+                if (mode === 'on_total') onTotalBox.classList.remove('hidden');
+                else onTotalBox.classList.add('hidden');
+            }
+
+            container.innerHTML = invoiceFormItems.map((row, idx) => {
+                const productOptions = products.map(p => {
+                    const selected = String(p.id) === String(row.productId) ? 'selected' : '';
+                    return `<option value="${p.id}" ${selected}>${p.nama} (${formatRupiah(p.harga)})</option>`;
+                }).join('');
+                const isCustom = row.productId === 'CUSTOM' || !products.some(p => String(p.id) === String(row.productId));
+                const gross = (Number(row.harga) || 0) * (Number(row.qty) || 1);
+                const itemDisc = mode === 'per_item' ? Math.min(gross, Number(row.discountVal) || 0) : 0;
+                const subtotal = Math.max(0, gross - itemDisc);
+
+                return `
+                    <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/90 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] font-extrabold text-slate-500 uppercase">Item #${idx + 1}</span>
+                            ${invoiceFormItems.length > 1 ? `
+                            <button type="button" onclick="removeInvoiceItemRow('${row.rowId}')" class="text-[10px] font-bold text-rose-600 hover:bg-rose-50 px-2 py-0.5 rounded-lg transition">
+                                Hapus
+                            </button>` : ''}
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 mb-1">Ambil dari Menu Produk</label>
+                            <select onchange="handleInvoiceProductSelect('${row.rowId}', this.value)" class="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-500 transition">
+                                ${productOptions}
+                                <option value="CUSTOM" ${isCustom ? 'selected' : ''}>+ Input Nama Produk / Jasa Manual</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 mb-1">Nama Item di Invoice</label>
+                            <input type="text" value="${(row.nama || '').replace(/"/g, '&quot;')}" oninput="handleInvoiceItemFieldChange('${row.rowId}', 'nama', this.value)" required placeholder="Nama produk atau jasa..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-500 transition">
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 mb-1">Spesifikasi / Deskripsi Singkat (Opsional)</label>
+                            <textarea rows="2" oninput="handleInvoiceItemFieldChange('${row.rowId}', 'deskripsi', this.value)" placeholder="Rincian spesifikasi produk atau jasa..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] font-medium text-slate-700 focus:outline-none focus:border-blue-500 transition resize-none">${row.deskripsi || ''}</textarea>
+                        </div>
+
+                        <div class="grid grid-cols-12 gap-2 items-end">
+                            <div class="col-span-6">
+                                <label class="block text-[10px] font-bold text-slate-600 mb-1">Harga Satuan (Manual)</label>
+                                <div class="relative">
+                                    <span class="text-[11px] font-bold text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2">Rp</span>
+                                    <input type="text" inputmode="numeric" id="inv-item-harga-${row.rowId}" value="${formatInputNumber(row.harga)}" oninput="handleInvoiceItemFieldChange('${row.rowId}', 'harga', this.value)" required placeholder="0" class="w-full bg-white border border-slate-200 rounded-xl pl-7 pr-2.5 py-2 text-xs font-extrabold text-slate-800 tabular-nums focus:outline-none focus:border-blue-500 transition">
+                                </div>
+                            </div>
+                            <div class="col-span-2">
+                                <label class="block text-[10px] font-bold text-slate-600 mb-1 text-center">Qty</label>
+                                <input type="number" min="1" value="${row.qty}" oninput="handleInvoiceItemFieldChange('${row.rowId}', 'qty', this.value)" required class="w-full bg-white border border-slate-200 rounded-xl px-1.5 py-2 text-xs font-extrabold text-slate-800 text-center tabular-nums focus:outline-none focus:border-blue-500 transition">
+                            </div>
+                            <div class="col-span-4 text-right">
+                                <span class="text-[9px] font-bold text-slate-400 block">Total</span>
+                                <span id="inv-item-sub-${row.rowId}" class="text-xs font-extrabold text-blue-700 tabular-nums block truncate py-1.5">${formatRupiah(subtotal)}</span>
+                            </div>
+                        </div>
+
+                        ${mode === 'per_item' ? `
+                        <div class="pt-1">
+                            <label class="block text-[10px] font-bold text-amber-800 mb-1">Diskon Item ini (Rp)</label>
+                            <div class="relative">
+                                <span class="text-[11px] font-bold text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2">Rp</span>
+                                <input type="text" inputmode="numeric" id="inv-item-disc-${row.rowId}" value="${formatInputNumber(row.discountVal || 0)}" oninput="handleInvoiceItemFieldChange('${row.rowId}', 'discountVal', this.value)" placeholder="0" class="w-full bg-amber-50/70 border border-amber-300 rounded-xl pl-7 pr-2.5 py-1.5 text-xs font-extrabold text-slate-800 tabular-nums focus:outline-none focus:border-blue-500">
+                            </div>
+                        </div>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            updateInvoiceGrandTotalDisplay();
+            safeRefreshIcons();
+        }
+
+        function openInvoiceModal() {
+            if (isPublicCatalogMode) return;
+            loadInvoiceSettings();
+            document.getElementById('edit-inv-id').value = '';
+            document.getElementById('inv-tanggal').value = getTodayISO();
+            generateAutoInvoiceNumber();
+            document.getElementById('inv-customer').value = '';
+            document.getElementById('inv-wa').value = '';
+            document.getElementById('inv-alamat').value = '';
+            document.getElementById('inv-total-discount-type').value = 'percent';
+            document.getElementById('inv-total-discount-val').value = '';
+            const defaultStatus = document.querySelector('input[name="inv-status"][value="Belum Lunas"]');
+            if (defaultStatus) defaultStatus.checked = true;
+            document.getElementById('inv-sync-order').checked = true;
+
+            invoiceFormItems = [];
+            addInvoiceItemRow();
+
+            document.getElementById('inv-form-title').textContent = 'Input Invoice Manual';
+            document.getElementById('inv-submit-text').textContent = 'Simpan & Lihat PDF';
+            document.getElementById('invoice-form-modal').classList.remove('hidden');
+            safeRefreshIcons();
+        }
+
+        function closeInvoiceModal() {
+            const box = document.getElementById('inv-customer-suggestions');
+            if (box) box.classList.add('hidden');
+            document.getElementById('invoice-form-modal').classList.add('hidden');
+        }
+
+        function startEditInvoice(id) {
+            if (isPublicCatalogMode) return;
+            const inv = invoices.find(i => String(i.id) === String(id));
+            if (!inv) return;
+
+            document.getElementById('edit-inv-id').value = inv.id;
+            document.getElementById('inv-tanggal').value = inv.tanggal;
+            document.getElementById('inv-nomor').value = inv.nomor;
+            document.getElementById('inv-customer').value = inv.customer;
+            document.getElementById('inv-wa').value = inv.noWa || '';
+            document.getElementById('inv-alamat').value = inv.alamat || '';
+            document.getElementById('inv-total-discount-type').value = inv.totalDiscountType || 'percent';
+            document.getElementById('inv-total-discount-val').value = inv.totalDiscountRaw || '';
+
+            const statusVal = inv.status === 'LUNAS' ? 'LUNAS' : 'Belum Lunas';
+            const statusRadio = document.querySelector(`input[name="inv-status"][value="${statusVal}"]`);
+            if (statusRadio) statusRadio.checked = true;
+
+            invoiceFormItems = (inv.items || []).map((it, idx) => ({
+                rowId: 'ROW-' + Date.now() + '-' + idx,
+                productId: it.productId || 'CUSTOM',
+                nama: it.nama || '',
+                deskripsi: it.deskripsi || '',
+                harga: Number(it.harga) || 0,
+                qty: Number(it.qty) || 1,
+                discountVal: Number(it.discountVal) || 0
+            }));
+            if (invoiceFormItems.length === 0) addInvoiceItemRow();
+            else renderInvoiceFormItems();
+
+            document.getElementById('inv-form-title').textContent = `Edit Invoice: ${inv.nomor}`;
+            document.getElementById('inv-submit-text').textContent = 'Simpan Perubahan';
+            document.getElementById('invoice-form-modal').classList.remove('hidden');
+            safeRefreshIcons();
+        }
+
+        function handleInvoiceSubmit(e) {
+            e.preventDefault();
+            if (isPublicCatalogMode) return;
+
+            const editId = document.getElementById('edit-inv-id').value;
+            const tanggal = document.getElementById('inv-tanggal').value;
+            const nomor = document.getElementById('inv-nomor').value.trim().toUpperCase();
+            const customer = document.getElementById('inv-customer').value.trim();
+            const noWa = document.getElementById('inv-wa').value.trim();
+            const alamat = document.getElementById('inv-alamat').value.trim();
+            const status = document.querySelector('input[name="inv-status"]:checked')?.value || 'Belum Lunas';
+            const syncToOrder = document.getElementById('inv-sync-order').checked;
+
+            const discountMode = invoiceSettings.discountMode || 'none';
+            const totalDiscountType = document.getElementById('inv-total-discount-type')?.value || 'percent';
+            const totalDiscountRaw = document.getElementById('inv-total-discount-val')?.value || '';
+
+            const cleanItems = invoiceFormItems.map(r => {
+                const gross = (Number(r.harga) || 0) * (Number(r.qty) || 1);
+                const itemDisc = discountMode === 'per_item' ? Math.min(gross, Number(r.discountVal) || 0) : 0;
+                return {
+                    productId: r.productId,
+                    nama: (r.nama || '').trim() || 'Item Produk',
+                    deskripsi: (r.deskripsi || '').trim(),
+                    harga: Number(r.harga) || 0,
+                    qty: Number(r.qty) || 1,
+                    discountVal: itemDisc,
+                    subtotal: Math.max(0, gross - itemDisc)
+                };
+            });
+
+            const totalQty = cleanItems.reduce((sum, it) => sum + it.qty, 0);
+            const { subTotal, discountAmount, discountLabel, grandTotal } = calculateInvoiceTotals(
+                cleanItems,
+                discountMode,
+                totalDiscountType,
+                totalDiscountRaw
+            );
+
+            if (!nomor || !customer) {
+                showToast('Nomor Invoice dan Nama Pelanggan wajib diisi!', 'error');
+                return;
+            }
+
+            let savedInvoice = null;
+            if (editId) {
+                const idx = invoices.findIndex(i => String(i.id) === String(editId));
+                if (idx !== -1) {
+                    invoices[idx] = {
+                        ...invoices[idx],
+                        tanggal,
+                        nomor,
+                        customer,
+                        noWa,
+                        alamat,
+                        items: cleanItems,
+                        totalQty,
+                        subTotal,
+                        discountMode,
+                        totalDiscountType,
+                        totalDiscountRaw,
+                        discountAmount,
+                        discountLabel,
+                        grandTotal,
+                        status
+                    };
+                    savedInvoice = invoices[idx];
+                    if (window.CloudDB) window.CloudDB.saveInvoice(savedInvoice);
+                    showToast(`Invoice ${nomor} berhasil diperbarui!`, 'success');
+                }
+            } else {
+                savedInvoice = {
+                    id: 'INV-' + Date.now().toString(),
+                    tanggal,
+                    nomor,
+                    customer,
+                    noWa,
+                    alamat,
+                    items: cleanItems,
+                    totalQty,
+                    subTotal,
+                    discountMode,
+                    totalDiscountType,
+                    totalDiscountRaw,
+                    discountAmount,
+                    discountLabel,
+                    grandTotal,
+                    status
+                };
+                invoices.unshift(savedInvoice);
+                if (window.CloudDB) window.CloudDB.saveInvoice(savedInvoice);
+                showToast(`Invoice ${nomor} berhasil dibuat!`, 'success');
+            }
+
+            // Sinkronkan pelanggan ke database CRM jika belum terdaftar
+            const custKey = customer.toLowerCase();
+            if (!crmCustomers.some(c => (c.nama || '').trim().toLowerCase() === custKey)) {
+                crmCustomers.unshift({
+                    id: 'CRM-' + Date.now(),
+                    nama: customer,
+                    noWa,
+                    alamat,
+                    totalOrder: 1,
+                    totalBiaya: 0,
+                    lastAgenda: `Invoice ${nomor}`,
+                    lastTanggal: tanggal
+                });
+                saveCRMCustomers();
+            }
+
+            // Sinkronkan ke Riwayat Penjualan (Sumber: Invoice) jika dicentang
+            if (syncToOrder) {
+                const orderStatus = status === 'LUNAS' ? 'Selesai' : 'Proses';
+                const existingOrderIdx = orders.findIndex(o => (o.noOrder || '').toUpperCase() === nomor);
+                if (existingOrderIdx !== -1) {
+                    orders[existingOrderIdx].tanggal = tanggal;
+                    orders[existingOrderIdx].hargaJual = grandTotal;
+                    orders[existingOrderIdx].profit = grandTotal - (Number(orders[existingOrderIdx].modal) || 0);
+                    orders[existingOrderIdx].status = orderStatus;
+                    if (window.CloudDB) window.CloudDB.saveOrder(orders[existingOrderIdx]);
+                } else {
+                    const newOrder = {
+                        id: Date.now().toString(),
+                        tanggal,
+                        noOrder: nomor,
+                        modal: 0,
+                        hargaJual: grandTotal,
+                        profit: grandTotal,
+                        sumber: 'Invoice',
+                        status: orderStatus
+                    };
+                    orders.unshift(newOrder);
+                    if (window.CloudDB) window.CloudDB.saveOrder(newOrder);
+                }
+                saveOrders();
+            }
+
+            saveInvoices();
+            closeInvoiceModal();
+            renderAll();
+            if (savedInvoice) {
+                openInvoicePreview(savedInvoice.id);
+            }
+        }
+
+        function toggleInvoiceStatus(id) {
+            if (isPublicCatalogMode) return;
+            const idx = invoices.findIndex(i => String(i.id) === String(id));
+            if (idx === -1) return;
+            invoices[idx].status = invoices[idx].status === 'LUNAS' ? 'Belum Lunas' : 'LUNAS';
+            saveInvoices();
+            if (window.CloudDB) window.CloudDB.saveInvoice(invoices[idx]);
+
+            const relOrderIdx = orders.findIndex(o => (o.noOrder || '').toUpperCase() === (invoices[idx].nomor || '').toUpperCase());
+            if (relOrderIdx !== -1) {
+                orders[relOrderIdx].status = invoices[idx].status === 'LUNAS' ? 'Selesai' : 'Proses';
+                saveOrders();
+                if (window.CloudDB) window.CloudDB.saveOrder(orders[relOrderIdx]);
+            }
+
+            renderAll();
+            showToast(`Status ${invoices[idx].nomor} diubah menjadi "${invoices[idx].status}"`, 'success');
+        }
+
+        function promptDeleteInvoice(id) {
+            if (isPublicCatalogMode) return;
+            const inv = invoices.find(i => String(i.id) === String(id));
+            if (!inv) return;
+            pendingDeleteType = 'invoice';
+            pendingDeleteId = String(inv.id);
+            document.getElementById('delete-modal-desc').textContent = `Invoice "${inv.nomor}" atas nama ${inv.customer} (${formatRupiah(inv.grandTotal)}) akan dihapus permanen.`;
+            document.getElementById('delete-confirm-modal').classList.remove('hidden');
+            safeRefreshIcons();
+        }
+
+        function renderInvoicesList() {
+            if (isPublicCatalogMode) return;
+            const container = document.getElementById('invoices-list-container');
+            if (!container) return;
+
+            const totalInv = invoices.length;
+            const totalNominal = invoices.reduce((sum, i) => sum + (Number(i.grandTotal) || 0), 0);
+            const kpiTotal = document.getElementById('inv-kpi-total');
+            const kpiNominal = document.getElementById('inv-kpi-nominal');
+            if (kpiTotal) kpiTotal.textContent = totalInv;
+            if (kpiNominal) kpiNominal.textContent = formatRupiah(totalNominal);
+
+            const query = (document.getElementById('inv-search-input')?.value || '').trim().toLowerCase();
+            const filtered = invoices.filter(inv => {
+                if (!query) return true;
+                const itemNames = (inv.items || []).map(it => it.nama).join(' ').toLowerCase();
+                return (inv.nomor || '').toLowerCase().includes(query) ||
+                    (inv.customer || '').toLowerCase().includes(query) ||
+                    (inv.alamat || '').toLowerCase().includes(query) ||
+                    itemNames.includes(query);
+            });
+
+            const badge = document.getElementById('inv-count-badge');
+            if (badge) badge.textContent = `${filtered.length} invoice`;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-8 text-center border border-slate-200/80">
+                        <p class="text-xs font-bold text-slate-700">Belum ada data Invoice Manual</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Ketuk tombol "+ Buat" di atas untuk membuat invoice pelanggan & export PDF.</p>
+                    </div>
+                `;
+                safeRefreshIcons();
+                return;
+            }
+
+            container.innerHTML = filtered.map(inv => {
+                const isLunas = inv.status === 'LUNAS';
+                const statusBadge = isLunas
+                    ? `<button type="button" onclick="toggleInvoiceStatus('${inv.id}')" class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white shadow-2xs transition">✓ LUNAS</button>`
+                    : `<button type="button" onclick="toggleInvoiceStatus('${inv.id}')" class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 hover:bg-emerald-600 hover:text-white transition">• Belum Lunas</button>`;
+
+                const itemsPreview = (inv.items || []).map(it => `${it.nama} (${it.qty}x)`).join(', ');
+
+                return `
+                    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-2xs space-y-2.5 fade-slide-up">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-extrabold text-blue-900 tracking-tight">${inv.nomor}</span>
+                            <span class="text-[11px] font-semibold text-slate-500 tabular-nums">${formatDateSlash(inv.tanggal)}</span>
+                        </div>
+
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <h4 class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">${inv.customer}</h4>
+                                <p class="text-[11px] text-slate-500 line-clamp-1 mt-0.5">${itemsPreview || '-'}</p>
+                            </div>
+                            ${statusBadge}
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                            <div>
+                                <span class="text-[9px] text-slate-400 block">Total (${inv.totalQty || 0} pcs)</span>
+                                <span class="text-xs sm:text-sm font-extrabold text-blue-700 tabular-nums">${formatRupiah(inv.grandTotal)}</span>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <button type="button" onclick="openInvoicePreview('${inv.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-extrabold shadow-2xs transition" title="Lihat & Export PDF">
+                                    <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+                                    <span>PDF</span>
+                                </button>
+                                <button type="button" onclick="startEditInvoice('${inv.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition" title="Edit Invoice">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button type="button" onclick="promptDeleteInvoice('${inv.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Hapus Invoice">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            safeRefreshIcons();
+        }
+
+        function openInvoicePreview(id) {
+            const inv = invoices.find(i => String(i.id) === String(id));
+            if (!inv) return;
+
+            document.getElementById('pdf-comp-name').textContent = invoiceSettings.companyName || 'Home Security';
+            document.getElementById('pdf-comp-tagline').textContent = invoiceSettings.companyTagline || '';
+            document.getElementById('pdf-comp-address').textContent = invoiceSettings.companyAddress || '';
+            document.getElementById('pdf-comp-phone').textContent = invoiceSettings.companyPhone ? `📱 ${invoiceSettings.companyPhone}` : '';
+            document.getElementById('pdf-comp-email').textContent = invoiceSettings.companyEmail ? `✉️ ${invoiceSettings.companyEmail}` : '';
+            document.getElementById('pdf-comp-terms').textContent = invoiceSettings.termsConditions || '';
+            document.getElementById('pdf-comp-payment').textContent = invoiceSettings.paymentInstructions || '';
+            document.getElementById('pdf-comp-for').textContent = invoiceSettings.forCompanyText || 'For, HOME SECURITY';
+            document.getElementById('pdf-comp-siglabel').textContent = invoiceSettings.signatureLabel || 'AUTHORIZED SIGNATURE';
+
+            const sigImg = document.getElementById('pdf-comp-signature-img');
+            if (sigImg) {
+                if (invoiceSettings.signatureDataUrl) {
+                    sigImg.src = invoiceSettings.signatureDataUrl;
+                    sigImg.classList.remove('hidden');
+                } else {
+                    sigImg.src = '';
+                    sigImg.classList.add('hidden');
+                }
+            }
+
+            document.getElementById('pdf-inv-nomor').textContent = inv.nomor;
+            document.getElementById('pdf-inv-tanggal').textContent = formatDateDash(inv.tanggal);
+            document.getElementById('pdf-inv-customer').textContent = inv.customer;
+            document.getElementById('pdf-inv-wa').textContent = inv.noWa ? `📱 ${inv.noWa}` : '';
+            document.getElementById('pdf-inv-alamat').textContent = inv.alamat || '-';
+
+            const statusEl = document.getElementById('pdf-inv-status');
+            if (inv.status === 'LUNAS') {
+                statusEl.textContent = 'LUNAS';
+                statusEl.className = 'inline-block text-[9px] font-black px-2 py-0.5 rounded-sm bg-emerald-100 text-emerald-800 border border-emerald-300';
+            } else {
+                statusEl.textContent = 'BELUM LUNAS';
+                statusEl.className = 'inline-block text-[9px] font-black px-2 py-0.5 rounded-sm bg-amber-100 text-amber-800 border border-amber-300';
+            }
+
+            const hasPerItemDiscount = inv.discountMode === 'per_item' && (inv.items || []).some(it => (Number(it.discountVal) || 0) > 0);
+            const thDisc = document.getElementById('pdf-th-discount');
+            if (thDisc) {
+                if (hasPerItemDiscount) thDisc.classList.remove('hidden');
+                else thDisc.classList.add('hidden');
+            }
+
+            const tbody = document.getElementById('pdf-inv-items-body');
+            tbody.innerHTML = (inv.items || []).map((it, idx) => {
+                const descHtml = it.deskripsi
+                    ? `<div class="text-[9.5px] font-normal text-slate-600 mt-0.5 whitespace-pre-line leading-snug">${it.deskripsi}</div>`
+                    : '';
+                return `
+                    <tr class="align-top">
+                        <td class="py-2.5 px-2 text-center font-semibold text-slate-700 tabular-nums">${idx + 1}</td>
+                        <td class="py-2.5 px-2">
+                            <div class="font-extrabold text-slate-900 leading-snug">${it.nama}</div>
+                            ${descHtml}
+                        </td>
+                        <td class="py-2.5 px-2 text-center font-semibold text-slate-800 tabular-nums">${it.qty}</td>
+                        ${hasPerItemDiscount ? `<td class="py-2.5 px-2 text-right font-semibold text-rose-600 tabular-nums whitespace-nowrap">${(Number(it.discountVal) || 0) > 0 ? '-' + formatRupiahInvoice(it.discountVal) : '-'}</td>` : ''}
+                        <td class="py-2.5 px-2 text-right font-semibold text-slate-800 tabular-nums whitespace-nowrap">${formatRupiahInvoice(it.harga)}</td>
+                        <td class="py-2.5 px-2 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">${formatRupiahInvoice(it.subtotal)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const subTotal = typeof inv.subTotal === 'number' ? inv.subTotal : (Number(inv.grandTotal) || 0);
+            const discountAmount = Number(inv.discountAmount) || 0;
+            document.getElementById('pdf-inv-subtotal').textContent = formatRupiahInvoice(subTotal);
+
+            const discRow = document.getElementById('pdf-inv-discount-row');
+            if (discRow) {
+                if (discountAmount > 0) {
+                    discRow.classList.remove('hidden');
+                    document.getElementById('pdf-inv-discount-label').textContent = inv.discountLabel || 'DISCOUNT';
+                    document.getElementById('pdf-inv-discount-val').textContent = `— ${formatRupiahInvoice(discountAmount)}`;
+                } else {
+                    discRow.classList.add('hidden');
+                }
+            }
+
+            document.getElementById('pdf-inv-grand-total').textContent = formatRupiahInvoice(inv.grandTotal);
+
+            const shareBtn = document.getElementById('pdf-share-wa-btn');
+            if (shareBtn) {
+                shareBtn.onclick = () => shareInvoiceToWA(inv.id);
+            }
+
+            document.getElementById('invoice-preview-modal').classList.remove('hidden');
+            safeRefreshIcons();
+        }
+
+        function closeInvoicePreviewModal() {
+            document.getElementById('invoice-preview-modal').classList.add('hidden');
+        }
+
+        function exportInvoiceToPDF() {
+            const nomor = document.getElementById('pdf-inv-nomor')?.textContent || 'Invoice';
+            const prevTitle = document.title;
+            document.title = `Invoice_${nomor}_HOME_SECURE`;
+            window.print();
+            setTimeout(() => {
+                document.title = prevTitle;
+            }, 500);
+        }
+
+        function shareInvoiceToWA(id) {
+            const inv = invoices.find(i => String(i.id) === String(id));
+            if (!inv) return;
+
+            const itemLines = (inv.items || []).map((it, idx) =>
+                `${idx + 1}. ${it.nama} (${it.qty}x @ ${formatRupiahWA(it.harga)}) = ${formatRupiahWA(it.subtotal)}`
+            );
+
+            const pesan = [
+                `🧾 *INVOICE HOME SECURE*`,
+                `*No. Invoice:* ${inv.nomor}`,
+                `*Tanggal:* ${formatDateSlash(inv.tanggal)}`,
+                `*Pelanggan:* ${inv.customer}`,
+                `*Status:* ${inv.status}`,
+                ``,
+                `*Rincian Pesanan:*`,
+                ...itemLines,
+                ``,
+                `*TOTAL TAGIHAN:* ${formatRupiahWA(inv.grandTotal)}`
+            ].join('\n');
+
+            window.open(`https://wa.me/?text=${encodeURIComponent(pesan)}`, '_blank', 'noopener,noreferrer');
+            showToast(`Membuka WhatsApp untuk invoice ${inv.nomor}...`, 'success');
+        }
+
+        // ==================== CRM CUSTOMER & SUGESTI REPEAT ORDER ====================
+        function loadCRMCustomers() {
+            const saved = localStorage.getItem(CRM_STORAGE_KEY);
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed)) {
+                        crmCustomers = parsed;
+                        return;
+                    }
+                } catch (e) {}
+            }
+            crmCustomers = [];
+            syncCRMFromSchedules();
+        }
+
+        function saveCRMCustomers() {
+            localStorage.setItem(CRM_STORAGE_KEY, JSON.stringify(crmCustomers));
+        }
+
+        function upsertCustomerFromSchedule(sched) {
+            if (!sched || !sched.customer) return;
+            const cleanName = String(sched.customer).trim();
+            if (!cleanName) return;
+            const cleanWa = String(sched.noWa || '').trim();
+            const cleanAlamat = String(sched.alamat || '').trim();
+            const keyName = cleanName.toLowerCase();
+
+            let existingIdx = crmCustomers.findIndex(c => String(c.nama || '').trim().toLowerCase() === keyName);
+            if (existingIdx === -1 && cleanWa) {
+                existingIdx = crmCustomers.findIndex(c => String(c.noWa || '').replace(/\D/g, '') === cleanWa.replace(/\D/g, ''));
+            }
+
+            const matchingSchedules = schedules.filter(s =>
+                String(s.customer || '').trim().toLowerCase() === keyName ||
+                (cleanWa && String(s.noWa || '').replace(/\D/g, '') === cleanWa.replace(/\D/g, ''))
+            );
+
+            const totalOrders = matchingSchedules.length > 0 ? matchingSchedules.length : 1;
+            const totalBiaya = matchingSchedules.reduce((sum, s) => sum + (Number(s.biaya) || 0), 0);
+            const sortedMatching = [...matchingSchedules].sort((a, b) => `${b.tanggal || ''} ${b.jam || ''}`.localeCompare(`${a.tanggal || ''} ${a.jam || ''}`));
+            const lastSched = sortedMatching[0] || sched;
+
+            const customerRecord = {
+                id: existingIdx !== -1 ? crmCustomers[existingIdx].id : ('CRM-' + Date.now() + '-' + Math.floor(Math.random() * 1000)),
+                nama: cleanName,
+                noWa: cleanWa || (existingIdx !== -1 ? crmCustomers[existingIdx].noWa : ''),
+                alamat: cleanAlamat || (existingIdx !== -1 ? crmCustomers[existingIdx].alamat : ''),
+                totalOrder: totalOrders,
+                totalBiaya: totalBiaya,
+                lastAgenda: lastSched.agenda || 'Pemasangan Smartlock',
+                lastTanggal: lastSched.tanggal || getTodayISO()
+            };
+
+            if (existingIdx !== -1) {
+                crmCustomers[existingIdx] = customerRecord;
+            } else {
+                crmCustomers.unshift(customerRecord);
+            }
+            saveCRMCustomers();
+        }
+
+        function syncCRMFromSchedules() {
+            const mapByName = new Map();
+            const sortedAsc = [...schedules].sort((a, b) => `${a.tanggal || ''} ${a.jam || ''}`.localeCompare(`${b.tanggal || ''} ${b.jam || ''}`));
+
+            sortedAsc.forEach(s => {
+                const name = String(s.customer || '').trim();
+                if (!name) return;
+                const key = name.toLowerCase();
+                if (!mapByName.has(key)) {
+                    mapByName.set(key, {
+                        id: 'CRM-' + btoa(unescape(encodeURIComponent(key))).replace(/[^a-zA-Z0-9]/g, '').slice(0, 12),
+                        nama: name,
+                        noWa: String(s.noWa || '').trim(),
+                        alamat: String(s.alamat || '').trim(),
+                        totalOrder: 1,
+                        totalBiaya: Number(s.biaya) || 0,
+                        lastAgenda: s.agenda || 'Pemasangan Smartlock',
+                        lastTanggal: s.tanggal || getTodayISO()
+                    });
+                } else {
+                    const curr = mapByName.get(key);
+                    curr.totalOrder += 1;
+                    curr.totalBiaya += Number(s.biaya) || 0;
+                    if (s.noWa) curr.noWa = String(s.noWa).trim();
+                    if (s.alamat) curr.alamat = String(s.alamat).trim();
+                    curr.lastAgenda = s.agenda || curr.lastAgenda;
+                    curr.lastTanggal = s.tanggal || curr.lastTanggal;
+                }
+            });
+
+            crmCustomers = Array.from(mapByName.values()).sort((a, b) => (b.lastTanggal || '').localeCompare(a.lastTanggal || ''));
+            saveCRMCustomers();
+        }
+
+        function getCustomerSuggestions(queryStr) {
+            const q = String(queryStr || '').trim().toLowerCase();
+            if (!crmCustomers || crmCustomers.length === 0) syncCRMFromSchedules();
+            if (!q) {
+                return crmCustomers.slice(0, 5);
+            }
+            return crmCustomers.filter(c =>
+                (c.nama || '').toLowerCase().includes(q) ||
+                (c.noWa || '').toLowerCase().includes(q) ||
+                (c.alamat || '').toLowerCase().includes(q)
+            ).slice(0, 6);
+        }
+
+        function renderCustomerSuggestions() {
+            const box = document.getElementById('sched-customer-suggestions');
+            const inputEl = document.getElementById('sched-customer');
+            if (!box || !inputEl) return;
+
+            const matches = getCustomerSuggestions(inputEl.value);
+            if (matches.length === 0) {
+                box.classList.add('hidden');
+                return;
+            }
+
+            box.innerHTML = matches.map(c => {
+                const isRepeat = (Number(c.totalOrder) || 1) > 1;
+                return `
+                    <button type="button" onmousedown="event.preventDefault(); applyCustomerSuggestion('${encodeURIComponent(c.id)}')" class="w-full text-left px-3 py-2.5 hover:bg-blue-50/90 transition flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-extrabold text-slate-900 truncate">${c.nama}</span>
+                                ${isRepeat ? `<span class="text-[9px] font-black px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-700 shrink-0">Repeat ${c.totalOrder}x</span>` : '<span class="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 shrink-0">Customer</span>'}
+                            </div>
+                            <p class="text-[10px] text-slate-500 truncate mt-0.5">${c.noWa || '-'} • ${c.alamat || '-'}</p>
+                        </div>
+                        <span class="text-[10px] font-extrabold text-blue-600 shrink-0 mt-0.5">Pilih</span>
+                    </button>
+                `;
+            }).join('');
+
+            box.classList.remove('hidden');
+        }
+
+        function applyCustomerSuggestion(encodedId) {
+            const id = decodeURIComponent(encodedId);
+            const customer = crmCustomers.find(c => String(c.id) === String(id));
+            if (!customer) return;
+
+            document.getElementById('sched-customer').value = customer.nama || '';
+            document.getElementById('sched-wa').value = customer.noWa || '';
+            document.getElementById('sched-alamat').value = customer.alamat || '';
+
+            const box = document.getElementById('sched-customer-suggestions');
+            if (box) box.classList.add('hidden');
+            showToast(`Data repeat customer "${customer.nama}" terisi otomatis!`, 'success');
+        }
+
+        function startRepeatOrderFromCRM(customerId) {
+            if (isPublicCatalogMode) return;
+            const customer = crmCustomers.find(c => String(c.id) === String(customerId));
+            if (!customer) return;
+
+            switchMainTab('jadwal');
+            openScheduleModal();
+            document.getElementById('sched-customer').value = customer.nama || '';
+            document.getElementById('sched-wa').value = customer.noWa || '';
+            document.getElementById('sched-alamat').value = customer.alamat || '';
+            showToast(`Form repeat order siap untuk ${customer.nama}`, 'info');
+        }
+
+        function renderCRMList() {
+            if (isPublicCatalogMode) return;
+            const container = document.getElementById('crm-list-container');
+            if (!container) return;
+
+            const totalCust = crmCustomers.length;
+            const repeatCust = crmCustomers.filter(c => (Number(c.totalOrder) || 1) > 1).length;
+
+            const kpiTotal = document.getElementById('crm-kpi-total');
+            const kpiRepeat = document.getElementById('crm-kpi-repeat');
+            if (kpiTotal) kpiTotal.textContent = totalCust;
+            if (kpiRepeat) kpiRepeat.textContent = repeatCust;
+
+            const query = (document.getElementById('crm-search-input')?.value || '').trim().toLowerCase();
+            const filtered = crmCustomers.filter(c => {
+                if (!query) return true;
+                return (c.nama || '').toLowerCase().includes(query) ||
+                    (c.noWa || '').toLowerCase().includes(query) ||
+                    (c.alamat || '').toLowerCase().includes(query) ||
+                    (c.lastAgenda || '').toLowerCase().includes(query);
+            });
+
+            const badge = document.getElementById('crm-count-badge');
+            if (badge) badge.textContent = `${filtered.length} customer`;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-8 text-center border border-slate-200/80">
+                        <p class="text-xs font-bold text-slate-700">Belum ada data customer di CRM</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Setiap jadwal teknisi yang diinput akan otomatis tersimpan ke CRM.</p>
+                    </div>
+                `;
+                safeRefreshIcons();
+                return;
+            }
+
+            container.innerHTML = filtered.map(c => {
+                const countOrder = Number(c.totalOrder) || 1;
+                const isRepeat = countOrder > 1;
+                return `
+                    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-2xs space-y-2.5 fade-slide-up">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <h4 class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">${c.nama}</h4>
+                                    <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${isRepeat ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 border border-slate-200'} tabular-nums">
+                                        ${countOrder}x Jadwal
+                                    </span>
+                                </div>
+                                <p class="text-[11px] font-semibold text-slate-600 tabular-nums mt-0.5">WA: ${c.noWa || '-'}</p>
+                            </div>
+                            <button type="button" onclick="startRepeatOrderFromCRM('${c.id}')" class="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-[10px] font-extrabold px-2.5 py-1.5 rounded-xl shrink-0 transition">
+                                + Repeat Order
+                            </button>
+                        </div>
+
+                        <p class="text-[11px] text-slate-500 leading-relaxed">${c.alamat || '-'}</p>
+
+                        <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500">
+                            <span class="truncate">Terakhir: <strong class="text-slate-700">${c.lastAgenda || '-'}</strong> (${formatDateSlash(c.lastTanggal)})</span>
+                            <span class="font-extrabold text-blue-700 tabular-nums shrink-0 ml-2">Jasa: ${formatRupiah(Number(c.totalBiaya) || 0)}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            safeRefreshIcons();
+        }
+
         function loadProducts() {
-            // Jika dibuka melalui link customer dengan parameter ?p=..., gunakan daftar produk dari link tersebut
             const params = new URLSearchParams(window.location.search);
             const encodedProducts = params.get('p');
             if (encodedProducts) {
@@ -1555,7 +3192,7 @@
             if (isPublicCatalogMode) return;
             document.getElementById('backup-total-records').textContent = `${orders.length} Order`;
             document.getElementById('backup-modal').classList.remove('hidden');
-            lucide.createIcons();
+            safeRefreshIcons();
         }
 
         function closeBackupModal() {
@@ -1691,7 +3328,7 @@
                 inputEl.classList.remove('border-slate-200', 'focus:border-blue-500', 'focus:ring-blue-500/20', 'bg-slate-50');
                 inputEl.classList.add('border-rose-500', 'focus:border-rose-500', 'focus:ring-rose-500/20', 'bg-rose-50/50', 'text-rose-700');
                 errorMsgEl.classList.remove('hidden');
-                lucide.createIcons();
+                safeRefreshIcons();
             } else {
                 inputEl.classList.remove('border-rose-500', 'focus:border-rose-500', 'focus:ring-rose-500/20', 'bg-rose-50/50', 'text-rose-700');
                 inputEl.classList.add('border-slate-200', 'focus:border-blue-500', 'focus:ring-blue-500/20', 'bg-slate-50');
@@ -1747,27 +3384,39 @@
             const viewProduk = document.getElementById('view-produk');
             const viewRekap = document.getElementById('view-rekap');
             const viewJadwal = document.getElementById('view-jadwal');
+            const viewCRM = document.getElementById('view-crm');
+            const viewInvoice = document.getElementById('view-invoice');
             const scrollArea = document.getElementById('main-scroll-area');
 
-            viewHome.classList.add('hidden');
-            viewProduk.classList.add('hidden');
-            viewRekap.classList.add('hidden');
-            viewJadwal.classList.add('hidden');
+            if (viewHome) viewHome.classList.add('hidden');
+            if (viewProduk) viewProduk.classList.add('hidden');
+            if (viewRekap) viewRekap.classList.add('hidden');
+            if (viewJadwal) viewJadwal.classList.add('hidden');
+            if (viewCRM) viewCRM.classList.add('hidden');
+            if (viewInvoice) viewInvoice.classList.add('hidden');
 
             if (tabName === 'produk') {
-                viewProduk.classList.remove('hidden');
+                if (viewProduk) viewProduk.classList.remove('hidden');
                 renderProductsList();
                 if (scrollArea) scrollArea.scrollTo({ top: 0, behavior: 'smooth' });
             } else if (tabName === 'rekap') {
-                viewRekap.classList.remove('hidden');
+                if (viewRekap) viewRekap.classList.remove('hidden');
                 renderRekapPage();
                 if (scrollArea) scrollArea.scrollTo({ top: 0, behavior: 'smooth' });
             } else if (tabName === 'jadwal') {
-                viewJadwal.classList.remove('hidden');
+                if (viewJadwal) viewJadwal.classList.remove('hidden');
                 renderSchedulesList();
                 if (scrollArea) scrollArea.scrollTo({ top: 0, behavior: 'smooth' });
+            } else if (tabName === 'crm') {
+                if (viewCRM) viewCRM.classList.remove('hidden');
+                renderCRMList();
+                if (scrollArea) scrollArea.scrollTo({ top: 0, behavior: 'smooth' });
+            } else if (tabName === 'invoice') {
+                if (viewInvoice) viewInvoice.classList.remove('hidden');
+                renderInvoicesList();
+                if (scrollArea) scrollArea.scrollTo({ top: 0, behavior: 'smooth' });
             } else {
-                viewHome.classList.remove('hidden');
+                if (viewHome) viewHome.classList.remove('hidden');
                 if (tabName === 'history') {
                     const target = document.getElementById('section-history');
                     if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1791,18 +3440,22 @@
             dashBtn.className = activeTab === 'dashboard' ? activeClass : inactiveClass;
             histBtn.className = activeTab === 'history' ? activeClass : inactiveClass;
             rekapBtn.className = activeTab === 'rekap' ? activeClass : inactiveClass;
-            menuBtn.className = (activeTab === 'jadwal' || activeTab === 'produk') ? activeClass : inactiveClass;
+            menuBtn.className = (activeTab === 'jadwal' || activeTab === 'produk' || activeTab === 'crm' || activeTab === 'invoice') ? activeClass : inactiveClass;
         }
 
         function openMenuDrawer() {
             if (isPublicCatalogMode) return;
+            const badgeInvoice = document.getElementById('menu-badge-invoice');
             const badgeJadwal = document.getElementById('menu-badge-jadwal');
             const badgeProduk = document.getElementById('menu-badge-produk');
+            const badgeCRM = document.getElementById('menu-badge-crm');
+            if (badgeInvoice) badgeInvoice.textContent = `${invoices.length} Inv`;
             if (badgeJadwal) badgeJadwal.textContent = `${schedules.length} Jadwal`;
             if (badgeProduk) badgeProduk.textContent = `${products.length} Produk`;
+            if (badgeCRM) badgeCRM.textContent = `${crmCustomers.length} CRM`;
 
             document.getElementById('menu-drawer-modal').classList.remove('hidden');
-            lucide.createIcons();
+            safeRefreshIcons();
         }
 
         function closeMenuDrawer() {
@@ -1819,7 +3472,7 @@
             resetFormToCreate();
             const modal = document.getElementById('order-form-modal');
             modal.classList.remove('hidden');
-            lucide.createIcons();
+            safeRefreshIcons();
             setTimeout(() => {
                 document.getElementById('input-no-order').focus();
             }, 120);
@@ -1920,7 +3573,7 @@
             checkDuplicateOrderLive();
             updateLiveProfitPreview();
             document.getElementById('order-form-modal').classList.remove('hidden');
-            lucide.createIcons();
+            safeRefreshIcons();
         }
 
         function resetFormToCreate() {
@@ -1964,7 +3617,7 @@
             }
             if (modalEl) {
                 modalEl.classList.remove('hidden');
-                lucide.createIcons();
+                safeRefreshIcons();
             }
         }
 
@@ -1979,7 +3632,7 @@
             const modalEl = document.getElementById('delete-confirm-modal');
             if (modalEl) {
                 modalEl.classList.remove('hidden');
-                lucide.createIcons();
+                safeRefreshIcons();
             }
         }
 
@@ -1994,7 +3647,7 @@
             const modalEl = document.getElementById('delete-confirm-modal');
             if (modalEl) {
                 modalEl.classList.remove('hidden');
-                lucide.createIcons();
+                safeRefreshIcons();
             }
         }
 
@@ -2011,6 +3664,15 @@
             const deletedId = String(pendingDeleteId);
             const deleteType = pendingDeleteType;
 
+            if (deleteType === 'invoice') {
+                invoices = invoices.filter(i => String(i.id) !== deletedId);
+                saveInvoices();
+                if (window.CloudDB) window.CloudDB.deleteInvoice(deletedId);
+                closeDeleteModal();
+                renderInvoicesList();
+                showToast('Invoice berhasil dihapus.', 'info');
+                return;
+            }
             if (deleteType === 'product') {
                 products = products.filter(p => String(p.id) !== deletedId);
                 saveProducts();
@@ -2023,9 +3685,11 @@
             if (deleteType === 'schedule') {
                 schedules = schedules.filter(s => String(s.id) !== deletedId);
                 saveSchedules();
+                syncCRMFromSchedules();
                 if (window.CloudDB) window.CloudDB.deleteSchedule(deletedId);
                 closeDeleteModal();
                 renderSchedulesList();
+                renderCRMList();
                 showToast('Jadwal teknisi berhasil dihapus.', 'info');
                 return;
             }
@@ -2067,7 +3731,7 @@
             const eyeIconEl = document.getElementById('kpi-modal-eye-icon');
             if (eyeIconEl) {
                 eyeIconEl.setAttribute('data-lucide', isModalVisible ? 'eye' : 'eye-off');
-                lucide.createIcons();
+                safeRefreshIcons();
             }
             document.getElementById('kpi-total-orders').textContent = `${todaysOrders.length} Order`;
             document.getElementById('kpi-avg-margin').textContent = `Margin ${avgMargin}%`;
@@ -2292,7 +3956,7 @@
                         <p class="text-[11px] text-slate-400 mt-1">Silakan tambah order baru melalui tombol + Order di bawah.</p>
                     </div>
                 `;
-                lucide.createIcons();
+                safeRefreshIcons();
                 return;
             }
 
@@ -2353,7 +4017,7 @@
                 `;
             }).join('');
 
-            lucide.createIcons();
+            safeRefreshIcons();
         }
 
         function renderAll() {
@@ -2366,6 +4030,8 @@
             renderOrdersList();
             renderRekapPage();
             renderSchedulesList();
+            renderCRMList();
+            renderInvoicesList();
             renderProductsList();
         }
 
@@ -2399,7 +4065,6 @@
             const monthlyProfit = monthOrders.reduce((s, o) => s + (Number(o.profit) || 0), 0);
             const monthlyJasaTotal = monthJasa.reduce((s, j) => s + (Number(j.biaya) || 0), 0);
 
-            // Hitung nominal & jumlah order berstatus SELESAI vs PROSES
             const selesaiOrders = monthOrders.filter(o => o.status === 'Selesai' || o.status === 'LUNAS');
             const prosesOrders = monthOrders.filter(o => o.status !== 'Selesai' && o.status !== 'LUNAS');
             const monthlySelesaiTotal = selesaiOrders.reduce((s, o) => s + (Number(o.hargaJual) || 0), 0);
@@ -2420,15 +4085,6 @@
             const monthlyProfitEl = document.getElementById('rekap-monthly-profit');
             monthlyProfitEl.textContent = formatRupiah(monthlyProfit);
             monthlyProfitEl.className = `text-sm font-extrabold tabular-nums block truncate ${monthlyProfit < 0 ? 'text-rose-600' : 'text-blue-600'}`;
-
-            const prosesOmzetEl = document.getElementById('rekap-monthly-proses-omzet');
-            const prosesCountEl = document.getElementById('rekap-monthly-proses-count');
-            const selesaiOmzetEl = document.getElementById('rekap-monthly-selesai-omzet');
-            const selesaiCountEl = document.getElementById('rekap-monthly-selesai-count');
-            if (prosesOmzetEl) prosesOmzetEl.textContent = formatRupiah(monthlyProsesOmzet);
-            if (prosesCountEl) prosesCountEl.textContent = `${prosesOrders.length} Order`;
-            if (selesaiOmzetEl) selesaiOmzetEl.textContent = formatRupiah(monthlySelesaiOmzet);
-            if (selesaiCountEl) selesaiCountEl.textContent = `${selesaiOrders.length} Order`;
 
             document.getElementById('rekap-monthly-jasa').textContent = formatRupiah(monthlyJasaTotal);
             document.getElementById('rekap-monthly-jasa-count').textContent = `${monthJasa.length} Jasa`;
@@ -2540,16 +4196,20 @@
             document.getElementById('sched-wa').value = '';
             document.getElementById('sched-alamat').value = '';
             document.getElementById('sched-biaya').value = '';
+            const sugBox = document.getElementById('sched-customer-suggestions');
+            if (sugBox) sugBox.classList.add('hidden');
             const defaultRadio = document.querySelector('input[name="sched-agenda"][value="Pemasangan Smartlock"]');
             if (defaultRadio) defaultRadio.checked = true;
 
             document.getElementById('sched-form-title').textContent = 'Input Jadwal Teknisi';
             document.getElementById('sched-submit-text').textContent = 'Simpan Jadwal';
             document.getElementById('schedule-form-modal').classList.remove('hidden');
-            lucide.createIcons();
+            safeRefreshIcons();
         }
 
         function closeScheduleModal() {
+            const sugBox = document.getElementById('sched-customer-suggestions');
+            if (sugBox) sugBox.classList.add('hidden');
             document.getElementById('schedule-form-modal').classList.add('hidden');
         }
 
@@ -2591,12 +4251,14 @@
                 };
                 schedules.unshift(newSched);
                 if (window.CloudDB) window.CloudDB.saveSchedule(newSched);
-                showToast(`Jadwal teknisi untuk ${customer} berhasil disimpan!`, 'success');
+                showToast(`Jadwal teknisi untuk ${customer} tersimpan ke Jadwal & CRM!`, 'success');
             }
 
             saveSchedules();
+            upsertCustomerFromSchedule(editId ? schedules.find(s => s.id === editId) : schedules[0]);
             closeScheduleModal();
             renderSchedulesList();
+            renderCRMList();
             renderRekapPage();
         }
 
@@ -2619,7 +4281,7 @@
             document.getElementById('sched-form-title').textContent = 'Edit Jadwal Teknisi';
             document.getElementById('sched-submit-text').textContent = 'Simpan Perubahan';
             document.getElementById('schedule-form-modal').classList.remove('hidden');
-            lucide.createIcons();
+            safeRefreshIcons();
         }
 
         function toggleScheduleStatus(id) {
@@ -2718,7 +4380,7 @@
                 `;
             }).join('');
 
-            lucide.createIcons();
+            safeRefreshIcons();
         }
 
         // ==================== FITUR KATALOG PRODUK & KATEGORI ====================
@@ -2761,7 +4423,7 @@
             if (isPublicCatalogMode) return;
             document.getElementById('new-category-name').value = '';
             document.getElementById('add-category-modal').classList.remove('hidden');
-            lucide.createIcons();
+            safeRefreshIcons();
             setTimeout(() => document.getElementById('new-category-name').focus(), 100);
         }
 
@@ -2847,7 +4509,7 @@
             document.getElementById('prod-form-title').textContent = 'Tambah Produk Baru';
             document.getElementById('prod-submit-text').textContent = 'Simpan Produk';
             document.getElementById('product-form-modal').classList.remove('hidden');
-            lucide.createIcons();
+            safeRefreshIcons();
         }
 
         function closeProductModal() {
@@ -2935,7 +4597,7 @@
             document.getElementById('prod-form-title').textContent = 'Edit Produk';
             document.getElementById('prod-submit-text').textContent = 'Simpan Perubahan';
             document.getElementById('product-form-modal').classList.remove('hidden');
-            lucide.createIcons();
+            safeRefreshIcons();
         }
 
         function renderProductsList() {
@@ -3010,7 +4672,7 @@
                 `;
             }).join('');
 
-            lucide.createIcons();
+            safeRefreshIcons();
         }
 
         function shareProductToWA(id) {
@@ -3039,7 +4701,7 @@
             if (searchEl) searchEl.value = '';
             renderOnlineCatalogGrid();
             document.getElementById('online-catalog-overlay').classList.remove('hidden');
-            lucide.createIcons();
+            safeRefreshIcons();
         }
 
         function closeOnlineCatalog() {
@@ -3089,7 +4751,7 @@
                         <p class="text-[11px] text-slate-400 mt-1">Silakan pilih kategori lain atau hubungi admin via WhatsApp.</p>
                     </div>
                 `;
-                lucide.createIcons();
+                safeRefreshIcons();
                 return;
             }
 
@@ -3134,7 +4796,7 @@
                 `;
             }).join('');
 
-            lucide.createIcons();
+            safeRefreshIcons();
         }
 
         function openCatalogDetail(id) {
@@ -3154,7 +4816,7 @@
             orderBtn.onclick = () => shareProductToWA(prod.id);
 
             document.getElementById('catalog-detail-modal').classList.remove('hidden');
-            lucide.createIcons();
+            safeRefreshIcons();
         }
 
         function closeCatalogDetail() {
@@ -3269,6 +4931,20 @@
         }
 
         document.addEventListener('click', (e) => {
+            const custBox = document.getElementById('sched-customer-suggestions');
+            if (custBox && !custBox.classList.contains('hidden')) {
+                if (!e.target.closest('#sched-customer') && !e.target.closest('#sched-customer-suggestions')) {
+                    custBox.classList.add('hidden');
+                }
+            }
+
+            const invCustBox = document.getElementById('inv-customer-suggestions');
+            if (invCustBox && !invCustBox.classList.contains('hidden')) {
+                if (!e.target.closest('#inv-customer') && !e.target.closest('#inv-customer-suggestions')) {
+                    invCustBox.classList.add('hidden');
+                }
+            }
+
             const deleteTrigger = e.target.closest('[data-delete-order-id]');
             if (deleteTrigger && !isPublicCatalogMode) {
                 e.preventDefault();
@@ -3319,7 +4995,6 @@
 
         function setupPWA() {
             try {
-                // Buat ikon PNG 192x192 & 512x512 via Canvas agar 100% lolos validasi install Chrome
                 const createPngIcon = (size) => {
                     const c = document.createElement('canvas');
                     c.width = size;
@@ -3348,7 +5023,7 @@
                 const manifestData = {
                     name: 'HOME SECURE - Aplikasi Penjualan',
                     short_name: 'HOME SECURE',
-                    description: 'Aplikasi Manajemen Penjualan, Jadwal Teknisi & Katalog HOME SECURE',
+                    description: 'Aplikasi Manajemen Penjualan, Jadwal Teknisi, Invoice & Katalog HOME SECURE',
                     start_url: window.location.href,
                     scope: window.location.origin + '/',
                     display: 'standalone',
@@ -3367,16 +5042,17 @@
                     manifestLink.setAttribute('href', manifestEncoded);
                 }
 
-                // Daftarkan Service Worker inline agar memenuhi syarat instalasi Chrome
                 if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
-                    const swCode = `
-                        self.addEventListener('install', (event) => { self.skipWaiting(); });
-                        self.addEventListener('activate', (event) => { event.waitUntil(self.clients.claim()); });
-                        self.addEventListener('fetch', (event) => { event.respondWith(fetch(event.request).catch(() => new Response('Offline'))); });
-                    `;
-                    const swBlob = new Blob([swCode], { type: 'application/javascript' });
-                    const swUrl = URL.createObjectURL(swBlob);
-                    navigator.serviceWorker.register(swUrl).catch(() => {});
+                    try {
+                        const swCode = `
+                            self.addEventListener('install', (event) => { self.skipWaiting(); });
+                            self.addEventListener('activate', (event) => { event.waitUntil(self.clients.claim()); });
+                            self.addEventListener('fetch', (event) => { event.respondWith(fetch(event.request).catch(() => new Response('Offline'))); });
+                        `;
+                        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                        const swUrl = URL.createObjectURL(swBlob);
+                        navigator.serviceWorker.register(swUrl).catch(() => {});
+                    } catch (swErr) {}
                 }
             } catch (e) {
                 console.warn('PWA init warning:', e);
@@ -3386,7 +5062,6 @@
         window.addEventListener('DOMContentLoaded', async () => {
             setupPWA();
 
-            // Cek apakah URL dibuka dalam mode publik khusus customer (?mode=katalog)
             const urlParams = new URLSearchParams(window.location.search);
             const modeParam = (urlParams.get('mode') || '').toLowerCase();
 
@@ -3395,7 +5070,7 @@
             if (modeParam === 'katalog' || modeParam === 'catalog' || modeParam === 'toko') {
                 activateCustomerLockdownMode();
                 renderOnlineCatalogGrid();
-                lucide.createIcons();
+                safeRefreshIcons();
                 return;
             }
 
@@ -3403,18 +5078,23 @@
             document.getElementById('input-tanggal').value = today;
             loadOrders();
             loadSchedules();
+            loadCRMCustomers();
+            loadInvoiceSettings();
+            loadInvoices();
             syncYearSelectorOptions();
             document.getElementById('chart-year-select').value = today.slice(0, 4);
             document.getElementById('rekap-year-select').value = today.slice(0, 4);
             document.getElementById('rekap-month-select').value = today.slice(5, 7);
             renderAll();
-            lucide.createIcons();
+            safeRefreshIcons();
 
             window.onSchedulesSynced = (cloudSchedules) => {
                 if (cloudSchedules.length > 0) {
                     schedules = cloudSchedules;
                     saveSchedules();
+                    syncCRMFromSchedules();
                     renderSchedulesList();
+                    renderCRMList();
                 }
             };
 
@@ -3423,6 +5103,14 @@
                     products = cloudProducts;
                     saveProducts();
                     renderProductsList();
+                }
+            };
+
+            window.onInvoicesSynced = (cloudInvoices) => {
+                if (cloudInvoices.length > 0) {
+                    invoices = cloudInvoices;
+                    saveInvoices();
+                    renderInvoicesList();
                 }
             };
 
