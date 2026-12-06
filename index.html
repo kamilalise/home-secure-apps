@@ -1643,6 +1643,50 @@
             </div>
         </div>
 
+        <!-- ==================== MODAL EDIT CUSTOMER CRM ==================== -->
+        <div id="crm-edit-modal" class="hidden fixed sm:absolute inset-0 z-50 flex items-end sm:items-center justify-center">
+            <div onclick="closeEditCRMModal()" class="absolute inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+            <div class="relative w-full max-w-[480px] bg-white rounded-t-[28px] sm:rounded-3xl p-5 pb-6 shadow-2xl z-10 max-h-[92vh] overflow-y-auto no-scrollbar">
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center"><i data-lucide="user-pen" class="w-4 h-4"></i></div>
+                        <h2 class="text-sm font-extrabold text-slate-900">Edit Data Customer</h2>
+                    </div>
+                    <button type="button" onclick="closeEditCRMModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+                <form onsubmit="handleEditCRMSubmit(event)" class="space-y-3">
+                    <input type="hidden" id="edit-crm-id" value="">
+                    <div><label class="block text-xs font-bold mb-1">Nama Customer</label><input type="text" id="crm-edit-nama" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold"></div>
+                    <div><label class="block text-xs font-bold mb-1">No. WhatsApp</label><input type="tel" inputmode="tel" id="crm-edit-wa" placeholder="08xxxxxxxxxx" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold"></div>
+                    <div><label class="block text-xs font-bold mb-1">Alamat</label><textarea id="crm-edit-alamat" rows="2" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs resize-none"></textarea></div>
+                    <div><label class="block text-xs font-bold mb-1">Total Order</label><input type="number" min="1" id="crm-edit-total" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-extrabold tabular-nums"></div>
+                    <div><label class="block text-xs font-bold mb-1">Catatan <span class="text-slate-400 font-semibold">(opsional)</span></label><textarea id="crm-edit-catatan" rows="2" placeholder="Contoh: pintu kayu jati, prefer pemasangan sore" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs resize-none"></textarea></div>
+                    <div class="grid grid-cols-3 gap-2 pt-1">
+                        <button type="button" onclick="closeEditCRMModal()" class="py-2.5 rounded-xl bg-slate-100 text-xs font-bold">Batal</button>
+                        <button type="submit" class="col-span-2 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-extrabold">Simpan Perubahan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ==================== MODAL PILIH PRODUK UNTUK INVOICE ==================== -->
+        <div id="inv-product-picker-modal" class="hidden fixed sm:absolute inset-0 z-[60] flex items-end sm:items-center justify-center">
+            <div onclick="closeInvoiceProductPicker()" class="absolute inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+            <div class="relative w-full max-w-[480px] bg-white rounded-t-[28px] sm:rounded-3xl shadow-2xl z-10 max-h-[85vh] flex flex-col overflow-hidden">
+                <div class="px-4 pt-4 pb-3 border-b border-slate-100 space-y-2.5 shrink-0">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-extrabold text-slate-900">Pilih dari Database Produk</h2>
+                        <button type="button" onclick="closeInvoiceProductPicker()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    </div>
+                    <div class="relative">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="inv-picker-search" oninput="renderInvoiceProductPicker()" placeholder="Cari nama produk / varian..." class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2 text-xs">
+                    </div>
+                </div>
+                <div id="inv-picker-list" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+            </div>
+        </div>
+
         <!-- ==================== MODAL KERANJANG CUSTOMER ==================== -->
         <div id="cart-modal" class="hidden fixed sm:absolute inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
             <div onclick="closeCartModal()" class="absolute inset-0"></div>
@@ -2314,7 +2358,11 @@
         }
 
         function addInvoiceItemRow(prefill = null) {
-            const defaultProd = products[0] || { id: '', nama: '', deskripsi: '', harga: 0 };
+            const firstProd = products[0];
+            const firstVar = firstProd ? getProductVariants(firstProd)[0] : null;
+            const defaultProd = firstProd
+                ? { id: firstVar ? `${firstProd.id}::0` : firstProd.id, nama: firstVar ? `${firstProd.nama} - ${firstVar.nama}` : firstProd.nama, deskripsi: firstProd.deskripsi || '', harga: firstVar ? firstVar.harga : firstProd.harga }
+                : { id: 'CUSTOM', nama: '', deskripsi: '', harga: 0 };
             invoiceFormItems.push({
                 rowId: 'ROW-' + Date.now() + '-' + Math.floor(Math.random() * 10000),
                 productId: prefill ? (prefill.productId || '') : defaultProd.id,
@@ -2336,6 +2384,23 @@
             renderInvoiceFormItems();
         }
 
+        // productId format: "<idProduk>" atau "<idProduk>::<indexVarian>"
+        function resolveInvoiceProductRef(ref) {
+            const [pid, vIdxRaw] = String(ref || '').split('::');
+            const prod = products.find(p => String(p.id) === String(pid));
+            if (!prod) return null;
+            const vars = getProductVariants(prod);
+            const vIdx = vIdxRaw !== undefined ? parseInt(vIdxRaw, 10) : -1;
+            const variant = vIdx >= 0 ? vars[vIdx] : null;
+            if (vIdx >= 0 && !variant) return null;
+            return {
+                prod,
+                variant,
+                nama: variant ? `${prod.nama} - ${variant.nama}` : prod.nama,
+                harga: variant ? (Number(variant.harga) || 0) : (Number(prod.harga) || 0)
+            };
+        }
+
         function handleInvoiceProductSelect(rowId, selectedProdId) {
             const row = invoiceFormItems.find(r => r.rowId === rowId);
             if (!row) return;
@@ -2345,14 +2410,75 @@
                 row.deskripsi = '';
                 row.harga = 0;
             } else {
-                const foundProd = products.find(p => String(p.id) === String(selectedProdId));
-                if (foundProd) {
-                    row.nama = foundProd.nama;
-                    row.deskripsi = foundProd.deskripsi || '';
-                    row.harga = Number(foundProd.harga) || 0;
+                const found = resolveInvoiceProductRef(selectedProdId);
+                if (found) {
+                    row.nama = found.nama;
+                    row.deskripsi = found.prod.deskripsi || '';
+                    row.harga = found.harga;
                 }
             }
             renderInvoiceFormItems();
+        }
+
+        let invPickerTargetRowId = '';
+        function openInvoiceProductPicker(rowId) {
+            invPickerTargetRowId = rowId;
+            const search = document.getElementById('inv-picker-search');
+            if (search) search.value = '';
+            renderInvoiceProductPicker();
+            document.getElementById('inv-product-picker-modal').classList.remove('hidden');
+            safeRefreshIcons();
+            setTimeout(() => search && search.focus(), 50);
+        }
+
+        function closeInvoiceProductPicker() {
+            document.getElementById('inv-product-picker-modal').classList.add('hidden');
+        }
+
+        function renderInvoiceProductPicker() {
+            const list = document.getElementById('inv-picker-list');
+            if (!list) return;
+            if (!products.length) {
+                list.innerHTML = `<div class="py-8 text-center space-y-1"><p class="text-xs font-bold text-slate-700">Database produk masih kosong</p><p class="text-[11px] text-slate-500">Tambahkan produk dulu di menu Produk.</p></div>`;
+                return;
+            }
+            const q = (document.getElementById('inv-picker-search')?.value || '').trim().toLowerCase();
+            const items = products.filter(p => {
+                if (!q) return true;
+                const vNames = getProductVariants(p).map(v => v.nama).join(' ').toLowerCase();
+                return (p.nama || '').toLowerCase().includes(q) || (p.kategori || '').toLowerCase().includes(q) || vNames.includes(q);
+            });
+            if (!items.length) {
+                list.innerHTML = `<div class="py-8 text-center"><p class="text-xs font-bold text-slate-600">Produk tidak ditemukan</p></div>`;
+                return;
+            }
+            list.innerHTML = items.map(p => {
+                const vars = getProductVariants(p);
+                const choices = vars.length
+                    ? vars.map((v, i) => `<button type="button" onclick="pickInvoiceProduct('${p.id}::${i}')" class="flex items-center justify-between w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-blue-500 hover:bg-blue-50 text-left transition"><span class="text-[11px] font-bold text-slate-700">${escapeHtmlAttr(v.nama)}</span><span class="text-[11px] font-extrabold text-blue-700 tabular-nums">${formatRupiah(v.harga)}</span></button>`).join('')
+                    : '';
+                return `
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2.5 ${vars.length ? '' : 'cursor-pointer hover:border-blue-500 hover:bg-blue-50/60'} transition" ${vars.length ? '' : `onclick="pickInvoiceProduct('${p.id}')"`}>
+                    <div class="flex items-center gap-2.5">
+                        <img src="${escapeHtmlAttr(p.foto || 'https://placehold.co/120x120/e2e8f0/64748b?text=Produk')}" onerror="this.src='https://placehold.co/120x120/e2e8f0/64748b?text=Produk'" class="w-11 h-11 rounded-xl object-cover bg-white shrink-0" alt="">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1 flex-wrap">
+                                <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700">${escapeHtmlAttr(p.kategori || 'SMART LOCK')}</span>
+                                ${isProductTayang(p) ? '' : '<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-500">OFF</span>'}
+                            </div>
+                            <h4 class="text-xs font-extrabold text-slate-900 truncate mt-0.5">${escapeHtmlAttr(p.nama)}</h4>
+                            <p class="text-[11px] font-extrabold text-blue-700 tabular-nums">${vars.length ? 'Pilih varian:' : formatRupiah(p.harga)}</p>
+                        </div>
+                    </div>
+                    ${vars.length ? `<div class="grid grid-cols-1 gap-1 mt-2">${choices}</div>` : ''}
+                </div>`;
+            }).join('');
+        }
+
+        function pickInvoiceProduct(ref) {
+            if (!invPickerTargetRowId) return;
+            handleInvoiceProductSelect(invPickerTargetRowId, ref);
+            closeInvoiceProductPicker();
         }
 
         function handleInvoiceItemFieldChange(rowId, field, value) {
@@ -2499,11 +2625,25 @@
             if (onTotalBox) onTotalBox.classList.toggle('hidden', mode !== 'on_total');
 
             container.innerHTML = invoiceFormItems.map((row, idx) => {
-                const productOptions = products.map(p => {
-                    const selected = String(p.id) === String(row.productId) ? 'selected' : '';
-                    return `<option value="${p.id}" ${selected}>${p.nama} (${formatRupiah(p.harga)})</option>`;
+                const catOrder = [...productCategories, ...products.map(p => p.kategori || 'LAINNYA').filter(c => !productCategories.includes(c))];
+                const productOptions = [...new Set(catOrder)].map(cat => {
+                    const inCat = products.filter(p => (p.kategori || 'LAINNYA') === cat);
+                    if (!inCat.length) return '';
+                    const opts = inCat.map(p => {
+                        const vars = getProductVariants(p);
+                        if (!vars.length) {
+                            const selected = String(p.id) === String(row.productId) ? 'selected' : '';
+                            return `<option value="${p.id}" ${selected}>${escapeHtmlAttr(p.nama)} (${formatRupiah(p.harga)})</option>`;
+                        }
+                        return vars.map((v, i) => {
+                            const ref = `${p.id}::${i}`;
+                            const selected = ref === String(row.productId) ? 'selected' : '';
+                            return `<option value="${ref}" ${selected}>${escapeHtmlAttr(p.nama)} - ${escapeHtmlAttr(v.nama)} (${formatRupiah(v.harga)})</option>`;
+                        }).join('');
+                    }).join('');
+                    return `<optgroup label="${escapeHtmlAttr(cat)}">${opts}</optgroup>`;
                 }).join('');
-                const isCustom = row.productId === 'CUSTOM' || !products.some(p => String(p.id) === String(row.productId));
+                const isCustom = row.productId === 'CUSTOM' || !resolveInvoiceProductRef(row.productId);
                 const gross = (Number(row.harga) || 0) * (Number(row.qty) || 1);
                 const itemDisc = mode === 'per_item' ? Math.min(gross, Number(row.discountVal) || 0) : 0;
                 const subtotal = Math.max(0, gross - itemDisc);
@@ -2514,10 +2654,13 @@
                             <span class="text-[10px] font-extrabold text-slate-500 uppercase">Item #${idx + 1}</span>
                             ${invoiceFormItems.length > 1 ? `<button type="button" onclick="removeInvoiceItemRow('${row.rowId}')" class="text-[10px] font-bold text-rose-600 hover:bg-rose-50 px-2 py-0.5 rounded-lg">Hapus</button>` : ''}
                         </div>
-                        <select onchange="handleInvoiceProductSelect('${row.rowId}', this.value)" class="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800">
-                            ${productOptions}
-                            <option value="CUSTOM" ${isCustom ? 'selected' : ''}>+ Input Nama Produk / Jasa Manual</option>
-                        </select>
+                        <div class="flex items-center gap-1.5">
+                            <select onchange="handleInvoiceProductSelect('${row.rowId}', this.value)" class="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800">
+                                ${productOptions}
+                                <option value="CUSTOM" ${isCustom ? 'selected' : ''}>+ Input Nama Produk / Jasa Manual</option>
+                            </select>
+                            <button type="button" onclick="openInvoiceProductPicker('${row.rowId}')" title="Cari dari database produk" class="shrink-0 flex items-center gap-1 px-2.5 py-2 rounded-xl bg-blue-600 text-white text-[11px] font-extrabold"><i data-lucide="search" class="w-3.5 h-3.5"></i>Cari</button>
+                        </div>
                         <input type="text" value="${(row.nama || '').replace(/"/g, '&quot;')}" oninput="handleInvoiceItemFieldChange('${row.rowId}', 'nama', this.value)" required placeholder="Nama produk atau jasa..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800">
                         <textarea rows="2" oninput="handleInvoiceItemFieldChange('${row.rowId}', 'deskripsi', this.value)" placeholder="Spesifikasi singkat (opsional)..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] font-medium text-slate-700 resize-none">${row.deskripsi || ''}</textarea>
                         <div class="grid grid-cols-12 gap-2 items-end">
@@ -4377,18 +4520,63 @@
             }
             container.innerHTML = filtered.map(c => `
                 <div class="bg-white rounded-2xl p-3.5 border border-slate-200/90 flex items-start justify-between gap-2">
-                    <div class="min-w-0">
+                    <div class="min-w-0 flex-1 cursor-pointer" onclick="openEditCRMModal('${c.id}')">
                         <div class="flex items-center gap-1.5">
                             <h4 class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">${c.nama}</h4>
                             <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">${c.totalOrder || 1}x Order</span>
                         </div>
                         <p class="text-[11px] text-slate-500 mt-0.5">${c.noWa || '-'}</p>
                         <p class="text-[11px] text-slate-600 line-clamp-1 mt-0.5">${c.alamat || '-'}</p>
+                        ${c.catatan ? `<p class="text-[10px] text-amber-700 bg-amber-50 rounded-md px-1.5 py-0.5 mt-1 line-clamp-2">📝 ${escapeHtmlAttr(c.catatan)}</p>` : ''}
                     </div>
-                    <button type="button" onclick="promptDeleteCRM('${c.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 shrink-0"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="openEditCRMModal('${c.id}')" title="Edit data customer" class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                        <button type="button" onclick="promptDeleteCRM('${c.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </div>
                 </div>
             `).join('');
             safeRefreshIcons();
+        }
+
+        function openEditCRMModal(id) {
+            const c = crmCustomers.find(x => String(x.id) === String(id));
+            if (!c) return;
+            document.getElementById('edit-crm-id').value = c.id;
+            document.getElementById('crm-edit-nama').value = c.nama || '';
+            document.getElementById('crm-edit-wa').value = c.noWa || '';
+            document.getElementById('crm-edit-alamat').value = c.alamat || '';
+            document.getElementById('crm-edit-total').value = Number(c.totalOrder) || 1;
+            document.getElementById('crm-edit-catatan').value = c.catatan || '';
+            document.getElementById('crm-edit-modal').classList.remove('hidden');
+            safeRefreshIcons();
+        }
+
+        function closeEditCRMModal() {
+            document.getElementById('crm-edit-modal').classList.add('hidden');
+        }
+
+        function handleEditCRMSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('edit-crm-id').value;
+            const idx = crmCustomers.findIndex(x => String(x.id) === String(id));
+            if (idx === -1) return;
+            const nama = document.getElementById('crm-edit-nama').value.trim();
+            if (!nama) { showToast('Nama customer wajib diisi!', 'error'); return; }
+            const dup = crmCustomers.find(x => String(x.id) !== String(id) && (x.nama || '').trim().toLowerCase() === nama.toLowerCase());
+            if (dup) { showToast(`Nama "${nama}" sudah dipakai customer lain`, 'error'); return; }
+            crmCustomers[idx] = {
+                ...crmCustomers[idx],
+                nama,
+                noWa: document.getElementById('crm-edit-wa').value.trim(),
+                alamat: document.getElementById('crm-edit-alamat').value.trim(),
+                totalOrder: Math.max(1, parseInt(document.getElementById('crm-edit-total').value, 10) || 1),
+                catatan: document.getElementById('crm-edit-catatan').value.trim()
+            };
+            saveCRMCustomers();
+            if (window.CloudDB) window.CloudDB.saveCustomer(crmCustomers[idx]);
+            closeEditCRMModal();
+            renderCRMList();
+            showToast('Data customer berhasil diperbarui!', 'success');
         }
 
         function promptDeleteCRM(id) {
