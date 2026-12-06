@@ -1376,7 +1376,26 @@
                     </div>
                     <div><label class="block text-xs font-bold mb-1">Nama Produk</label><input type="text" id="prod-nama" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold"></div>
                     <div><label class="block text-xs font-bold mb-1">Kategori</label><div id="prod-category-options" class="flex flex-wrap gap-1.5"></div></div>
-                    <div><label class="block text-xs font-bold mb-1">Harga Jual (Rp)</label><input type="text" inputmode="numeric" id="prod-harga" oninput="handleProductPriceInput(this)" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-extrabold"></div>
+                    <div>
+                        <label id="prod-harga-label" class="block text-xs font-bold mb-1">Harga Jual Utama (Rp)</label>
+                        <input type="text" inputmode="numeric" id="prod-harga" oninput="handleProductPriceInput(this)" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-extrabold">
+                    </div>
+
+                    <!-- Varian Produk (Setiap varian memiliki harga berbeda seperti marketplace) -->
+                    <div class="bg-blue-50/70 rounded-2xl p-3 border border-blue-200/80 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <span class="text-xs font-extrabold text-slate-800 block">Varian Produk (Opsional)</span>
+                                <span class="text-[10px] text-slate-500">Tiap varian bisa punya harga berbeda (misal: Tipe / Warna / Paket)</span>
+                            </div>
+                            <button type="button" onclick="addProductVariantRow()" class="inline-flex items-center gap-1 text-[11px] font-extrabold text-white bg-blue-600 hover:bg-blue-700 px-2.5 py-1.5 rounded-xl shadow-2xs transition shrink-0">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                <span>Varian</span>
+                            </button>
+                        </div>
+                        <div id="prod-variants-container" class="space-y-2"></div>
+                    </div>
+
                     <div><label class="block text-xs font-bold mb-1">Deskripsi</label><textarea id="prod-deskripsi" rows="3" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs resize-none"></textarea></div>
                     <div class="grid grid-cols-3 gap-2 pt-1">
                         <button type="button" onclick="closeProductModal()" class="py-2.5 rounded-xl bg-slate-100 text-xs font-bold">Batal</button>
@@ -1411,6 +1430,11 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="openCatalogCartModal()" class="relative bg-sky-400 hover:bg-sky-300 text-blue-950 text-[10px] font-black px-2.5 py-1 rounded-md shadow-2xs shrink-0 transition flex items-center gap-1">
+                            <i data-lucide="shopping-cart" class="w-3 h-3"></i>
+                            <span>Keranjang</span>
+                            <span id="catalog-cart-badge" class="bg-blue-950 text-white text-[9px] font-black px-1.5 py-0.2 rounded-full tabular-nums">0</span>
+                        </button>
                         <button type="button" onclick="switchCatalogMainTab('about')" class="bg-amber-400 hover:bg-amber-300 text-blue-950 text-[10px] font-black px-2.5 py-1 rounded-md shadow-2xs shrink-0 transition flex items-center gap-1">
                             <i data-lucide="sparkles" class="w-3 h-3"></i>
                             <span>About Us</span>
@@ -1521,95 +1545,60 @@
                         </div>
                     </div>
                 </div>
-            </div>
-
-            <div class="bg-white border-t border-slate-200 p-3 shrink-0">
-                <button type="button" onclick="shareFullCatalogToWA()" class="w-full py-3 rounded-2xl bg-[#25D366] hover:bg-[#20bd5a] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-md">
-                    <i data-lucide="message-circle" class="w-4 h-4"></i>
-                    <span>Konsultasi & Pesan via WhatsApp</span>
-                </button>
+                <!-- Footer Tombol WhatsApp & Keranjang -->
+                <div class="p-4 pt-2.5 border-t border-slate-100 bg-white shrink-0 grid grid-cols-12 gap-2">
+                    <button type="button" id="detail-prod-cart-btn" class="col-span-5 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        <span>+ Keranjang</span>
+                    </button>
+                    <button type="button" id="detail-prod-order-btn" class="col-span-7 py-3 rounded-2xl bg-[#25D366] hover:bg-[#20bd5a] active:scale-[0.99] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-md transition">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                        <span>Pesan via WA</span>
+                    </button>
+                </div>
             </div>
         </div>
 
-        <!-- ==================== MODAL DETAIL PRODUK KATALOG ==================== -->
-        <div id="catalog-detail-modal" class="hidden fixed sm:absolute inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-            <div class="bg-white rounded-t-3xl sm:rounded-3xl p-4 w-full max-w-[420px] shadow-2xl space-y-3">
-                <div class="flex items-center justify-between">
-                    <span id="detail-prod-cat" class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700">SMART LOCK</span>
-                    <button type="button" onclick="closeCatalogDetail()" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
-                </div>
-                <img id="detail-prod-img" src="" alt="Produk" class="w-full h-52 object-cover rounded-2xl bg-slate-100">
-                <div>
-                    <h3 id="detail-prod-name" class="text-base font-extrabold text-slate-900">Nama Produk</h3>
-                    <p id="detail-prod-price" class="text-base font-extrabold text-blue-700 mt-0.5">Rp 0</p>
-                    <p id="detail-prod-desc" class="text-xs text-slate-600 mt-2 leading-relaxed"></p>
-                </div>
-                <button type="button" id="detail-prod-order-btn" class="w-full py-3 rounded-2xl bg-[#25D366] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-md">
-                    <i data-lucide="send" class="w-4 h-4"></i>
-                    <span>Pesan Sekarang via WhatsApp</span>
-                </button>
-            </div>
-        </div>
-
-        <!-- ==================== MODAL UBAH STATUS PEMBAYARAN & NOMINAL DP INVOICE ==================== -->
-        <div id="invoice-dp-status-modal" class="hidden fixed sm:absolute inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-            <div class="bg-white rounded-3xl p-5 w-full max-w-[360px] shadow-2xl fade-slide-up space-y-3.5">
-                <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+        <!-- ==================== MODAL KERANJANG BELANJA CUSTOMER (CHECKLIST & CHECKOUT WA) ==================== -->
+        <div id="catalog-cart-modal" class="hidden fixed sm:absolute inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div onclick="closeCatalogCartModal()" class="absolute inset-0"></div>
+            <div class="relative bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-[440px] max-h-[88dvh] flex flex-col shadow-2xl overflow-hidden z-10 sheet-slide-up">
+                <div class="flex items-center justify-between px-4 pt-4 pb-3 border-b border-slate-100 shrink-0">
                     <div class="flex items-center gap-2">
-                        <div class="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
-                            <i data-lucide="wallet" class="w-4 h-4"></i>
+                        <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                            <i data-lucide="shopping-cart" class="w-4 h-4"></i>
                         </div>
                         <div>
-                            <h3 class="text-sm font-extrabold text-slate-900">Status Pembayaran</h3>
-                            <p id="dp-modal-inv-nomor" class="text-[10px] font-bold text-slate-500">INV-HS-2026</p>
+                            <h3 class="text-sm font-extrabold text-slate-900 leading-tight">Keranjang Belanja</h3>
+                            <p class="text-[10px] text-slate-500">Centang produk yang ingin di-checkout ke WhatsApp</p>
                         </div>
                     </div>
-                    <button type="button" onclick="closeInvoiceDPModal()" class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
-                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    <button type="button" onclick="closeCatalogCartModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition">
+                        <i data-lucide="x" class="w-4 h-4"></i>
                     </button>
                 </div>
 
-                <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/80 flex items-center justify-between">
-                    <span class="text-[11px] font-bold text-slate-600">Total Tagihan Invoice</span>
-                    <span id="dp-modal-grand-total" class="text-sm font-extrabold text-slate-900 tabular-nums">Rp 0</span>
+                <div class="px-4 py-2 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-[11px] shrink-0">
+                    <label class="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
+                        <input type="checkbox" id="cart-select-all" onchange="toggleSelectAllCartItems(this.checked)" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
+                        <span>Pilih Semua</span>
+                    </label>
+                    <button type="button" onclick="clearCartItems()" class="text-[11px] font-bold text-rose-600 hover:underline">Kosongkan</button>
                 </div>
 
-                <div class="space-y-2">
-                    <label class="block text-xs font-bold text-slate-700">Pilih Status Pembayaran</label>
-                    <div class="grid grid-cols-3 gap-2">
-                        <label class="cursor-pointer">
-                            <input type="radio" name="dp-modal-status" value="Belum Lunas" onchange="handleDPModalStatusChange()" class="peer sr-only">
-                            <div class="text-center py-2.5 px-1.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-amber-500 peer-checked:text-white peer-checked:border-amber-500 transition">• Belum Lunas</div>
-                        </label>
-                        <label class="cursor-pointer">
-                            <input type="radio" name="dp-modal-status" value="DP" onchange="handleDPModalStatusChange()" class="peer sr-only">
-                            <div class="text-center py-2.5 px-1.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-sky-600 peer-checked:text-white peer-checked:border-sky-600 transition">• DP</div>
-                        </label>
-                        <label class="cursor-pointer">
-                            <input type="radio" name="dp-modal-status" value="LUNAS" onchange="handleDPModalStatusChange()" class="peer sr-only">
-                            <div class="text-center py-2.5 px-1.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-emerald-600 peer-checked:text-white peer-checked:border-emerald-600 transition">✓ LUNAS</div>
-                        </label>
-                    </div>
-                </div>
+                <div id="catalog-cart-items-container" class="flex-1 overflow-y-auto p-3.5 space-y-2.5"></div>
 
-                <div id="dp-modal-input-wrap" class="hidden bg-sky-50/90 border border-sky-200 rounded-2xl p-3 space-y-2">
+                <div class="p-4 pt-3 border-t border-slate-200 bg-white space-y-3 shrink-0">
                     <div class="flex items-center justify-between">
-                        <label for="dp-modal-amount-input" class="text-[11px] font-extrabold text-sky-900">Nominal DP Dibayar</label>
-                        <button type="button" onclick="setHalfDPAmount()" class="text-[10px] font-extrabold text-blue-700 bg-white border border-blue-200 px-2 py-0.5 rounded-md hover:bg-blue-50">DP 50%</button>
+                        <div>
+                            <span class="text-[10px] font-bold text-slate-500 block">Total Terpilih (<span id="cart-selected-count">0</span> item)</span>
+                            <span id="cart-selected-total" class="text-base font-extrabold text-blue-700 tabular-nums">Rp 0</span>
+                        </div>
                     </div>
-                    <div class="relative">
-                        <span class="text-xs font-bold text-slate-400 absolute left-3 top-1/2 -translate-y-1/2">Rp</span>
-                        <input type="text" inputmode="numeric" id="dp-modal-amount-input" oninput="handleDPModalAmountInput(this)" placeholder="0" class="w-full bg-white border border-sky-300 rounded-xl pl-8 pr-3 py-2 text-xs font-extrabold text-slate-800 tabular-nums">
-                    </div>
-                    <div class="flex items-center justify-between pt-1 border-t border-sky-200/80 text-[11px]">
-                        <span class="font-bold text-slate-600">Sisa Pelunasan</span>
-                        <span id="dp-modal-sisa-disp" class="font-extrabold text-amber-800 tabular-nums">Rp 0</span>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-2 pt-1">
-                    <button type="button" onclick="closeInvoiceDPModal()" class="py-2.5 rounded-xl bg-slate-100 text-xs font-bold text-slate-600">Batal</button>
-                    <button type="button" onclick="saveInvoiceDPStatus()" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow-sm">Simpan Status</button>
+                    <button type="button" onclick="checkoutCartToWhatsApp()" class="w-full py-3 rounded-2xl bg-[#25D366] hover:bg-[#20bd5a] active:scale-[0.99] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-md transition">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                        <span>Checkout &amp; Kirim Pesanan ke WA</span>
+                    </button>
                 </div>
             </div>
         </div>
@@ -1757,6 +1746,9 @@
         let activeCatalogCategoryFilter = 'Semua';
         let isPublicCatalogMode = false;
         let currentProductPhotoData = '';
+        let productFormVariants = [];
+        let selectedCatalogVariantIdx = 0;
+        let catalogCart = [];
         let pendingDeleteId = null;
         let pendingDeleteType = 'order';
         let annualChartInstance = null;
@@ -2243,13 +2235,16 @@
         }
 
         function addInvoiceItemRow(prefill = null) {
-            const defaultProd = products[0] || { id: '', nama: '', deskripsi: '', harga: 0 };
+            const defaultProd = products[0] || { id: '', nama: '', deskripsi: '', harga: 0, variants: [] };
+            const defaultVariants = Array.isArray(defaultProd.variants) ? defaultProd.variants : [];
+            const firstVar = defaultVariants[0] || null;
             invoiceFormItems.push({
                 rowId: 'ROW-' + Date.now() + '-' + Math.floor(Math.random() * 10000),
                 productId: prefill ? (prefill.productId || '') : defaultProd.id,
-                nama: prefill ? (prefill.nama || '') : defaultProd.nama,
+                variantId: prefill ? (prefill.variantId || '') : (firstVar ? firstVar.id : ''),
+                nama: prefill ? (prefill.nama || '') : (firstVar ? `${defaultProd.nama} - ${firstVar.nama}` : defaultProd.nama),
                 deskripsi: prefill ? (prefill.deskripsi || '') : (defaultProd.deskripsi || ''),
-                harga: prefill ? (Number(prefill.harga) || 0) : (Number(defaultProd.harga) || 0),
+                harga: prefill ? (Number(prefill.harga) || 0) : (firstVar ? (Number(firstVar.harga) || 0) : (Number(defaultProd.harga) || 0)),
                 qty: prefill ? (Number(prefill.qty) || 1) : 1,
                 discountVal: prefill ? (Number(prefill.discountVal) || 0) : 0
             });
@@ -2269,6 +2264,7 @@
             const row = invoiceFormItems.find(r => r.rowId === rowId);
             if (!row) return;
             row.productId = selectedProdId;
+            row.variantId = '';
             if (selectedProdId === 'CUSTOM') {
                 row.nama = '';
                 row.deskripsi = '';
@@ -2276,128 +2272,33 @@
             } else {
                 const foundProd = products.find(p => String(p.id) === String(selectedProdId));
                 if (foundProd) {
-                    row.nama = foundProd.nama;
+                    const variants = Array.isArray(foundProd.variants) ? foundProd.variants : [];
+                    if (variants.length > 0) {
+                        row.variantId = variants[0].id;
+                        row.nama = `${foundProd.nama} - ${variants[0].nama}`;
+                        row.harga = Number(variants[0].harga) || 0;
+                    } else {
+                        row.nama = foundProd.nama;
+                        row.harga = Number(foundProd.harga) || 0;
+                    }
                     row.deskripsi = foundProd.deskripsi || '';
-                    row.harga = Number(foundProd.harga) || 0;
                 }
             }
             renderInvoiceFormItems();
         }
 
-        function handleInvoiceItemFieldChange(rowId, field, value) {
+        function handleInvoiceVariantSelect(rowId, selectedVarId) {
             const row = invoiceFormItems.find(r => r.rowId === rowId);
             if (!row) return;
-            if (field === 'nama') row.nama = value;
-            else if (field === 'deskripsi') row.deskripsi = value;
-            else if (field === 'harga') {
-                row.harga = parseCurrencyString(value);
-                const inputEl = document.getElementById(`inv-item-harga-${rowId}`);
-                if (inputEl) inputEl.value = formatInputNumber(row.harga);
-            } else if (field === 'qty') {
-                const parsedQty = parseInt(value, 10);
-                row.qty = parsedQty > 0 ? parsedQty : 1;
-            } else if (field === 'discountVal') {
-                row.discountVal = parseCurrencyString(value);
-                const discEl = document.getElementById(`inv-item-disc-${rowId}`);
-                if (discEl) discEl.value = formatInputNumber(row.discountVal);
-            }
-
-            const gross = (Number(row.harga) || 0) * (Number(row.qty) || 1);
-            const itemDisc = invoiceSettings.discountMode === 'per_item' ? Math.min(gross, Number(row.discountVal) || 0) : 0;
-            const subtotalEl = document.getElementById(`inv-item-sub-${rowId}`);
-            if (subtotalEl) subtotalEl.textContent = formatRupiah(Math.max(0, gross - itemDisc));
-            updateInvoiceGrandTotalDisplay();
-        }
-
-        function handleInvoiceModalInput(inputEl) {
-            const rawVal = parseCurrencyString(inputEl.value);
-            inputEl.value = formatInputNumber(rawVal);
-            updateInvoiceGrandTotalDisplay();
-        }
-
-        function calculateInvoiceTotals(itemsList, discountMode, totalDiscType = 'percent', totalDiscRaw = 0) {
-            let subTotal = 0;
-            let perItemDiscountTotal = 0;
-
-            itemsList.forEach(r => {
-                const gross = (Number(r.harga) || 0) * (Number(r.qty) || 1);
-                subTotal += gross;
-                if (discountMode === 'per_item') {
-                    perItemDiscountTotal += Math.min(gross, Number(r.discountVal) || 0);
-                }
-            });
-
-            let discountAmount = 0;
-            let discountLabel = 'DISCOUNT';
-
-            if (discountMode === 'per_item' && perItemDiscountTotal > 0) {
-                discountAmount = perItemDiscountTotal;
-                discountLabel = 'DISCOUNT (Per Item)';
-            } else if (discountMode === 'on_total') {
-                const cleanedNum = parseFloat(String(totalDiscRaw).replace(/[^\d.,]/g, '').replace(',', '.')) || 0;
-                if (cleanedNum > 0) {
-                    if (totalDiscType === 'percent') {
-                        const pct = Math.min(100, cleanedNum);
-                        discountAmount = Math.round((subTotal * pct) / 100);
-                        discountLabel = `DISCOUNT (${pct}%)`;
-                    } else {
-                        const nom = parseCurrencyString(String(totalDiscRaw));
-                        discountAmount = Math.min(subTotal, nom > 0 ? nom : Math.round(cleanedNum));
-                        discountLabel = 'DISCOUNT';
-                    }
-                }
-            }
-
-            const grandTotal = Math.max(0, subTotal - discountAmount);
-            return { subTotal, discountAmount, discountLabel, grandTotal };
-        }
-
-        function updateInvoiceGrandTotalDisplay() {
-            const totalQty = invoiceFormItems.reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
-            const mode = invoiceSettings.discountMode || 'none';
-            const totalDiscType = document.getElementById('inv-total-discount-type')?.value || 'percent';
-            const totalDiscVal = document.getElementById('inv-total-discount-val')?.value || 0;
-            const modalAmount = parseCurrencyString(document.getElementById('inv-modal-amount')?.value || 0);
-
-            const { subTotal, discountAmount, discountLabel, grandTotal } = calculateInvoiceTotals(
-                invoiceFormItems,
-                mode,
-                totalDiscType,
-                totalDiscVal
-            );
-
-            const labelEl = document.getElementById('inv-total-items-label');
-            const subEl = document.getElementById('inv-sub-total');
-            const discRowEl = document.getElementById('inv-discount-summary-row');
-            const discLabelEl = document.getElementById('inv-discount-summary-label');
-            const discValEl = document.getElementById('inv-discount-summary-val');
-            const totalEl = document.getElementById('inv-grand-total');
-            const profitEl = document.getElementById('inv-profit-preview');
-
-            if (labelEl) labelEl.textContent = `${invoiceFormItems.length} item • Qty ${totalQty}`;
-            if (subEl) subEl.textContent = formatRupiah(subTotal);
-
-            if (discRowEl) {
-                if (discountAmount > 0) {
-                    discRowEl.classList.remove('hidden');
-                    if (discLabelEl) discLabelEl.textContent = discountLabel;
-                    if (discValEl) discValEl.textContent = `— ${formatRupiah(discountAmount)}`;
-                } else {
-                    discRowEl.classList.add('hidden');
-                }
-            }
-
-            if (totalEl) totalEl.textContent = formatRupiah(grandTotal);
-            if (profitEl) {
-                const estProfit = grandTotal - modalAmount;
-                profitEl.textContent = formatRupiah(estProfit);
-                profitEl.className = `font-extrabold tabular-nums ${estProfit < 0 ? 'text-rose-600' : 'text-emerald-700'}`;
-            }
-
-            const dpVal = parseCurrencyString(document.getElementById('inv-dp-amount')?.value || 0);
-            const sisaLabel = document.getElementById('inv-form-sisa-label');
-            if (sisaLabel) {
-                sisaLabel.textContent = `Sisa: ${formatRupiah(Math.max(0, grandTotal - dpVal))}`;
+            const foundProd = products.find(p => String(p.id) === String(row.productId));
+            if (!foundProd) return;
+            const variants = Array.isArray(foundProd.variants) ? foundProd.variants : [];
+            const foundVar = variants.find(v => String(v.id) === String(selectedVarId));
+            if (foundVar) {
+                row.variantId = foundVar.id;
+                row.nama = `${foundProd.nama} - ${foundVar.nama}`;
+                row.harga = Number(foundVar.harga) || 0;
+                renderInvoiceFormItems();
             }
         }
 
@@ -2430,9 +2331,17 @@
             container.innerHTML = invoiceFormItems.map((row, idx) => {
                 const productOptions = products.map(p => {
                     const selected = String(p.id) === String(row.productId) ? 'selected' : '';
-                    return `<option value="${p.id}" ${selected}>${p.nama} (${formatRupiah(p.harga)})</option>`;
+                    const priceInfo = getProductPriceSummary(p);
+                    return `<option value="${p.id}" ${selected}>${p.nama} (${priceInfo.label})</option>`;
                 }).join('');
                 const isCustom = row.productId === 'CUSTOM' || !products.some(p => String(p.id) === String(row.productId));
+                const matchedProd = !isCustom ? products.find(p => String(p.id) === String(row.productId)) : null;
+                const prodVariants = matchedProd && Array.isArray(matchedProd.variants) ? matchedProd.variants : [];
+                const variantSelectHtml = prodVariants.length > 0 ? `
+                    <select onchange="handleInvoiceVariantSelect('${row.rowId}', this.value)" class="w-full bg-blue-50/80 border border-blue-200 rounded-xl px-2.5 py-2 text-xs font-extrabold text-blue-900">
+                        ${prodVariants.map(v => `<option value="${v.id}" ${String(v.id) === String(row.variantId) ? 'selected' : ''}>Varian: ${v.nama} — ${formatRupiah(v.harga)}</option>`).join('')}
+                    </select>
+                ` : '';
                 const gross = (Number(row.harga) || 0) * (Number(row.qty) || 1);
                 const itemDisc = mode === 'per_item' ? Math.min(gross, Number(row.discountVal) || 0) : 0;
                 const subtotal = Math.max(0, gross - itemDisc);
@@ -2447,6 +2356,7 @@
                             ${productOptions}
                             <option value="CUSTOM" ${isCustom ? 'selected' : ''}>+ Input Nama Produk / Jasa Manual</option>
                         </select>
+                        ${variantSelectHtml}
                         <input type="text" value="${(row.nama || '').replace(/"/g, '&quot;')}" oninput="handleInvoiceItemFieldChange('${row.rowId}', 'nama', this.value)" required placeholder="Nama produk atau jasa..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800">
                         <textarea rows="2" oninput="handleInvoiceItemFieldChange('${row.rowId}', 'deskripsi', this.value)" placeholder="Spesifikasi singkat (opsional)..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] font-medium text-slate-700 resize-none">${row.deskripsi || ''}</textarea>
                         <div class="grid grid-cols-12 gap-2 items-end">
@@ -3435,8 +3345,202 @@
         }
 
         // ==================== PRODUK & KATALOG CUSTOMER ====================
+        function getProductPriceSummary(prod) {
+            const variants = Array.isArray(prod?.variants) ? prod.variants.filter(v => (v.nama || '').trim()) : [];
+            if (variants.length > 0) {
+                const prices = variants.map(v => Number(v.harga) || 0);
+                const minP = Math.min(...prices);
+                const maxP = Math.max(...prices);
+                return {
+                    hasVariants: true,
+                    variants,
+                    minPrice: minP,
+                    maxPrice: maxP,
+                    label: minP === maxP ? formatRupiah(minP) : `${formatRupiah(minP)} - ${formatRupiah(maxP)}`
+                };
+            }
+            const base = Number(prod?.harga) || 0;
+            return {
+                hasVariants: false,
+                variants: [],
+                minPrice: base,
+                maxPrice: base,
+                label: formatRupiah(base)
+            };
+        }
+
+        function renderProductVariantsForm() {
+            const container = document.getElementById('prod-variants-container');
+            const hargaInput = document.getElementById('prod-harga');
+            const hargaLabel = document.getElementById('prod-harga-label');
+            if (!container) return;
+
+            if (productFormVariants.length === 0) {
+                container.innerHTML = `<p class="text-[11px] text-slate-500 italic bg-white/80 rounded-xl px-3 py-2 border border-dashed border-blue-200">Belum ada varian. Produk akan memakai Harga Jual Utama di atas.</p>`;
+                if (hargaInput) hargaInput.required = true;
+                if (hargaLabel) hargaLabel.textContent = 'Harga Jual Utama (Rp)';
+                return;
+            }
+
+            if (hargaInput) hargaInput.required = false;
+            if (hargaLabel) hargaLabel.textContent = 'Harga Default / Tampilan Awal (Opsional)';
+
+            container.innerHTML = productFormVariants.map((v, idx) => `
+                <div class="bg-white rounded-xl p-2.5 border border-blue-200/90 flex items-center gap-2">
+                    <div class="flex-1 min-w-0">
+                        <input type="text" value="${(v.nama || '').replace(/"/g, '&quot;')}" oninput="updateProductVariantField('${v.id}', 'nama', this.value)" required placeholder="Nama varian (misal: Paket Unit Only / + Pasang)" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800">
+                    </div>
+                    <div class="w-28 shrink-0 relative">
+                        <span class="text-[10px] font-bold text-slate-400 absolute left-2 top-1/2 -translate-y-1/2">Rp</span>
+                        <input type="text" inputmode="numeric" id="prod-var-harga-${v.id}" value="${formatInputNumber(v.harga || 0)}" oninput="updateProductVariantField('${v.id}', 'harga', this.value)" required placeholder="0" class="w-full bg-slate-50 border border-slate-200 rounded-lg pl-6 pr-2 py-1.5 text-xs font-extrabold text-blue-700 tabular-nums">
+                    </div>
+                    <button type="button" onclick="removeProductVariantRow('${v.id}')" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 shrink-0" title="Hapus Varian">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            `).join('');
+            safeRefreshIcons();
+        }
+
+        function addProductVariantRow(prefill = null) {
+            productFormVariants.push({
+                id: prefill?.id || ('VAR-' + Date.now() + '-' + Math.floor(Math.random() * 1000)),
+                nama: prefill?.nama || '',
+                harga: Number(prefill?.harga) || 0
+            });
+            renderProductVariantsForm();
+        }
+
+        function removeProductVariantRow(varId) {
+            productFormVariants = productFormVariants.filter(v => String(v.id) !== String(varId));
+            renderProductVariantsForm();
+        }
+
+        function updateProductVariantField(varId, field, val) {
+            const v = productFormVariants.find(item => String(item.id) === String(varId));
+            if (!v) return;
+            if (field === 'nama') {
+                v.nama = val;
+            } else if (field === 'harga') {
+                v.harga = parseCurrencyString(val);
+                const el = document.getElementById(`prod-var-harga-${varId}`);
+                if (el) el.value = formatInputNumber(v.harga);
+            }
+        }
+
         function handleProductPriceInput(inputEl) {
             inputEl.value = formatInputNumber(parseCurrencyString(inputEl.value));
+        }
+
+        function handleProductPhotoUrlInput(urlVal) {
+            const trimmed = (urlVal || '').trim();
+            currentProductPhotoData = trimmed;
+            const prev = document.getElementById('prod-photo-preview');
+            if (prev) prev.src = trimmed || 'https://placehold.co/200x200/e2e8f0/64748b?text=Produk';
+        }
+
+        function handleProductPhotoFile(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const maxW = 500;
+                    let w = img.width, h = img.height;
+                    if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
+                    canvas.width = w; canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    currentProductPhotoData = canvas.toDataURL('image/jpeg', 0.82);
+                    const prev = document.getElementById('prod-photo-preview');
+                    if (prev) prev.src = currentProductPhotoData;
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function openProductModal() {
+            document.getElementById('edit-prod-id').value = '';
+            document.getElementById('prod-nama').value = '';
+            document.getElementById('prod-harga').value = '';
+            document.getElementById('prod-deskripsi').value = '';
+            document.getElementById('prod-photo-url').value = '';
+            currentProductPhotoData = '';
+            productFormVariants = [];
+            renderProductVariantsForm();
+            document.getElementById('prod-photo-preview').src = 'https://placehold.co/200x200/e2e8f0/64748b?text=Produk';
+            renderProductCategoryOptions();
+            document.getElementById('prod-form-title').textContent = 'Tambah Produk Baru';
+            document.getElementById('prod-submit-text').textContent = 'Simpan Produk';
+            document.getElementById('product-form-modal').classList.remove('hidden');
+            safeRefreshIcons();
+        }
+
+        function closeProductModal() {
+            document.getElementById('product-form-modal').classList.add('hidden');
+        }
+
+        function startEditProduct(id) {
+            const prod = products.find(p => String(p.id) === String(id));
+            if (!prod) return;
+            document.getElementById('edit-prod-id').value = prod.id;
+            document.getElementById('prod-nama').value = prod.nama || '';
+            document.getElementById('prod-harga').value = formatInputNumber(prod.harga || 0);
+            document.getElementById('prod-deskripsi').value = prod.deskripsi || '';
+            currentProductPhotoData = prod.foto || '';
+            productFormVariants = Array.isArray(prod.variants)
+                ? prod.variants.map((v, i) => ({ id: v.id || ('VAR-' + i), nama: v.nama || '', harga: Number(v.harga) || 0 }))
+                : [];
+            renderProductVariantsForm();
+            document.getElementById('prod-photo-url').value = (prod.foto || '').startsWith('http') ? prod.foto : '';
+            document.getElementById('prod-photo-preview').src = prod.foto || 'https://placehold.co/200x200/e2e8f0/64748b?text=Produk';
+            renderProductCategoryOptions(prod.kategori || '');
+            document.getElementById('prod-form-title').textContent = 'Edit Produk';
+            document.getElementById('prod-submit-text').textContent = 'Simpan Perubahan';
+            document.getElementById('product-form-modal').classList.remove('hidden');
+            safeRefreshIcons();
+        }
+
+        function handleProductSubmit(e) {
+            e.preventDefault();
+            const editId = document.getElementById('edit-prod-id').value;
+            const nama = document.getElementById('prod-nama').value.trim();
+            const kategori = document.querySelector('input[name="prod-kategori"]:checked')?.value || productCategories[0] || 'SMART LOCK';
+            const cleanVariants = productFormVariants
+                .map(v => ({ id: v.id, nama: (v.nama || '').trim(), harga: Number(v.harga) || 0 }))
+                .filter(v => v.nama.length > 0);
+            const rawBaseHarga = parseCurrencyString(document.getElementById('prod-harga').value);
+            const harga = cleanVariants.length > 0 ? Math.min(...cleanVariants.map(v => v.harga)) : rawBaseHarga;
+            const deskripsi = document.getElementById('prod-deskripsi').value.trim();
+
+            if (!nama) {
+                showToast('Nama produk wajib diisi!', 'error');
+                return;
+            }
+
+            const payload = {
+                id: editId || ('PROD-' + Date.now()),
+                nama,
+                kategori,
+                harga,
+                variants: cleanVariants,
+                deskripsi,
+                foto: currentProductPhotoData || ''
+            };
+
+            if (editId) {
+                const idx = products.findIndex(p => String(p.id) === String(editId));
+                if (idx !== -1) products[idx] = payload;
+            } else {
+                products.unshift(payload);
+            }
+            saveProducts();
+            if (window.CloudDB) window.CloudDB.saveProduct(payload);
+            closeProductModal();
+            renderProductsList();
+            showToast('Produk & varian berhasil disimpan!', 'success');
         }
 
         function handleProductPhotoUrlInput(urlVal) {
@@ -3591,20 +3695,28 @@
                 container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-slate-200/80"><p class="text-xs font-bold text-slate-700">Belum ada produk di kategori ini</p></div>`;
                 return;
             }
-            container.innerHTML = filtered.map(p => `
+            container.innerHTML = filtered.map(p => {
+                const priceSummary = getProductPriceSummary(p);
+                const variantBadge = priceSummary.hasVariants
+                    ? `<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${priceSummary.variants.length} Varian</span>`
+                    : '';
+                return `
                 <div class="bg-white rounded-2xl p-3 border border-slate-200/90 flex items-center gap-3 shadow-2xs">
                     <img src="${p.foto || 'https://placehold.co/200x200/e2e8f0/64748b?text=Produk'}" onerror="this.src='https://placehold.co/200x200/e2e8f0/64748b?text=Produk'" alt="${p.nama}" class="w-16 h-16 rounded-xl object-cover bg-slate-100 shrink-0">
                     <div class="min-w-0 flex-1">
-                        <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">${p.kategori || 'SMART LOCK'}</span>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">${p.kategori || 'SMART LOCK'}</span>
+                            ${variantBadge}
+                        </div>
                         <h4 class="text-xs sm:text-sm font-extrabold text-slate-900 truncate mt-1">${p.nama}</h4>
-                        <p class="text-xs font-extrabold text-blue-700 tabular-nums mt-0.5">${formatRupiah(p.harga)}</p>
+                        <p class="text-xs font-extrabold text-blue-700 tabular-nums mt-0.5">${priceSummary.label}</p>
                     </div>
                     <div class="flex flex-col gap-1 shrink-0">
                         <button type="button" onclick="startEditProduct('${p.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
                         <button type="button" onclick="promptDeleteProduct('${p.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
                     </div>
                 </div>
-            `).join('');
+            `}).join('');
             safeRefreshIcons();
         }
 
@@ -3677,33 +3789,262 @@
                 grid.innerHTML = `<div class="col-span-2 bg-white rounded-2xl p-8 text-center border border-slate-200/80"><p class="text-xs font-bold text-slate-600">Produk belum tersedia</p></div>`;
                 return;
             }
-            grid.innerHTML = filtered.map(p => `
+            grid.innerHTML = filtered.map(p => {
+                const priceSummary = getProductPriceSummary(p);
+                return `
                 <div onclick="openCatalogDetail('${p.id}')" class="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-2xs cursor-pointer flex flex-col">
-                    <img src="${p.foto || 'https://placehold.co/300x300/e2e8f0/64748b?text=Produk'}" onerror="this.src='https://placehold.co/300x300/e2e8f0/64748b?text=Produk'" alt="${p.nama}" class="w-full h-36 object-cover bg-slate-100">
+                    <div class="relative">
+                        <img src="${p.foto || 'https://placehold.co/300x300/e2e8f0/64748b?text=Produk'}" onerror="this.src='https://placehold.co/300x300/e2e8f0/64748b?text=Produk'" alt="${p.nama}" class="w-full h-36 object-cover bg-slate-100">
+                        ${priceSummary.hasVariants ? `<span class="absolute bottom-2 left-2 text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-blue-950/85 text-white backdrop-blur-xs">${priceSummary.variants.length} Varian</span>` : ''}
+                        <button type="button" onclick="event.stopPropagation(); quickAddToCart('${p.id}')" aria-label="Masukkan ${p.nama} ke keranjang" class="absolute bottom-2 right-2 w-8 h-8 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white flex items-center justify-center shadow-md ring-2 ring-white transition">
+                            <i data-lucide="plus" class="w-4 h-4 stroke-[2.75]"></i>
+                        </button>
+                    </div>
                     <div class="p-2.5 flex-1 flex flex-col justify-between">
                         <div>
                             <span class="text-[9px] font-extrabold text-blue-600 uppercase">${p.kategori || 'SMART LOCK'}</span>
                             <h4 class="text-xs font-extrabold text-slate-900 line-clamp-2 mt-0.5">${p.nama}</h4>
                         </div>
-                        <p class="text-xs font-extrabold text-blue-700 tabular-nums mt-2">${formatRupiah(p.harga)}</p>
+                        <p class="text-[11px] sm:text-xs font-extrabold text-blue-700 tabular-nums mt-2">${priceSummary.label}</p>
                     </div>
                 </div>
-            `).join('');
+            `}).join('');
+            safeRefreshIcons();
+        }
+
+        function updateCatalogCartBadge() {
+            const totalQty = catalogCart.reduce((s, item) => s + (Number(item.qty) || 1), 0);
+            const badge = document.getElementById('catalog-cart-badge');
+            if (badge) badge.textContent = String(totalQty);
+        }
+
+        function addItemToCatalogCart(prod, chosenVariant = null) {
+            if (!prod) return;
+            const variantName = chosenVariant ? chosenVariant.nama : '';
+            const variantId = chosenVariant ? chosenVariant.id : '';
+            const unitPrice = chosenVariant ? (Number(chosenVariant.harga) || 0) : (Number(prod.harga) || 0);
+            const key = `${prod.id}::${variantId || 'BASE'}`;
+
+            const existing = catalogCart.find(i => i.key === key);
+            if (existing) {
+                existing.qty += 1;
+                existing.checked = true;
+            } else {
+                catalogCart.push({
+                    key,
+                    productId: prod.id,
+                    nama: prod.nama,
+                    kategori: prod.kategori || 'SMART LOCK',
+                    variantId,
+                    variantName,
+                    harga: unitPrice,
+                    foto: prod.foto || '',
+                    qty: 1,
+                    checked: true
+                });
+            }
+            updateCatalogCartBadge();
+            const label = variantName ? `${prod.nama} (${variantName})` : prod.nama;
+            showToast(`+ Keranjang: ${label}`, 'success');
+        }
+
+        function quickAddToCart(prodId) {
+            const p = products.find(x => String(x.id) === String(prodId));
+            if (!p) return;
+            const variants = Array.isArray(p.variants) ? p.variants.filter(v => (v.nama || '').trim()) : [];
+            if (variants.length > 1) {
+                openCatalogDetail(p.id);
+                return;
+            }
+            addItemToCatalogCart(p, variants[0] || null);
+        }
+
+        function openCatalogCartModal() {
+            renderCatalogCartModal();
+            document.getElementById('catalog-cart-modal').classList.remove('hidden');
+            safeRefreshIcons();
+        }
+
+        function closeCatalogCartModal() {
+            document.getElementById('catalog-cart-modal').classList.add('hidden');
+        }
+
+        function renderCatalogCartModal() {
+            const container = document.getElementById('catalog-cart-items-container');
+            if (!container) return;
+
+            if (catalogCart.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-slate-50 rounded-2xl p-8 text-center border border-dashed border-slate-200 space-y-1">
+                        <p class="text-xs font-extrabold text-slate-700">Keranjang masih kosong</p>
+                        <p class="text-[11px] text-slate-500">Tekan tombol <b>+</b> pada produk katalog untuk menambah item.</p>
+                    </div>
+                `;
+                const selectAll = document.getElementById('cart-select-all');
+                if (selectAll) selectAll.checked = false;
+                updateCartSelectedSummary();
+                return;
+            }
+
+            const allChecked = catalogCart.every(i => i.checked !== false);
+            const selectAll = document.getElementById('cart-select-all');
+            if (selectAll) selectAll.checked = allChecked;
+
+            container.innerHTML = catalogCart.map(item => {
+                const isChecked = item.checked !== false;
+                const subtotal = (Number(item.harga) || 0) * (Number(item.qty) || 1);
+                return `
+                    <div class="bg-white rounded-2xl p-3 border ${isChecked ? 'border-blue-300 bg-blue-50/20' : 'border-slate-200'} flex items-start gap-2.5 shadow-2xs">
+                        <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleCartItemChecked('${item.key}', this.checked)" class="mt-1 w-4 h-4 rounded text-blue-600 focus:ring-blue-500 shrink-0 cursor-pointer">
+                        <img src="${item.foto || 'https://placehold.co/120x120/e2e8f0/64748b?text=Produk'}" onerror="this.src='https://placehold.co/120x120/e2e8f0/64748b?text=Produk'" alt="${item.nama}" class="w-14 h-14 rounded-xl object-cover bg-slate-100 shrink-0">
+                        <div class="flex-1 min-w-0">
+                            <h4 class="text-xs font-extrabold text-slate-900 line-clamp-1">${item.nama}</h4>
+                            ${item.variantName ? `<span class="inline-block text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md mt-0.5">Varian: ${item.variantName}</span>` : ''}
+                            <p class="text-xs font-extrabold text-blue-700 tabular-nums mt-1">${formatRupiah(subtotal)}</p>
+                            <div class="flex items-center justify-between mt-2">
+                                <div class="inline-flex items-center gap-1.5 bg-slate-100 rounded-xl p-0.5">
+                                    <button type="button" onclick="changeCartItemQty('${item.key}', -1)" class="w-6 h-6 rounded-lg bg-white text-slate-700 font-extrabold text-xs flex items-center justify-center shadow-2xs">-</button>
+                                    <span class="text-xs font-extrabold text-slate-900 px-1.5 tabular-nums">${item.qty}</span>
+                                    <button type="button" onclick="changeCartItemQty('${item.key}', 1)" class="w-6 h-6 rounded-lg bg-white text-slate-700 font-extrabold text-xs flex items-center justify-center shadow-2xs">+</button>
+                                </div>
+                                <button type="button" onclick="removeCartItem('${item.key}')" class="text-[10px] font-bold text-rose-600 hover:underline">Hapus</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            updateCartSelectedSummary();
+        }
+
+        function toggleCartItemChecked(key, checked) {
+            const item = catalogCart.find(i => i.key === key);
+            if (!item) return;
+            item.checked = Boolean(checked);
+            renderCatalogCartModal();
+        }
+
+        function toggleSelectAllCartItems(checked) {
+            catalogCart.forEach(i => { i.checked = Boolean(checked); });
+            renderCatalogCartModal();
+        }
+
+        function changeCartItemQty(key, delta) {
+            const item = catalogCart.find(i => i.key === key);
+            if (!item) return;
+            const nextQty = (Number(item.qty) || 1) + Number(delta);
+            if (nextQty <= 0) {
+                catalogCart = catalogCart.filter(i => i.key !== key);
+            } else {
+                item.qty = nextQty;
+            }
+            updateCatalogCartBadge();
+            renderCatalogCartModal();
+        }
+
+        function removeCartItem(key) {
+            catalogCart = catalogCart.filter(i => i.key !== key);
+            updateCatalogCartBadge();
+            renderCatalogCartModal();
+        }
+
+        function clearCartItems() {
+            catalogCart = [];
+            updateCatalogCartBadge();
+            renderCatalogCartModal();
+        }
+
+        function updateCartSelectedSummary() {
+            const selected = catalogCart.filter(i => i.checked !== false);
+            const totalQty = selected.reduce((s, i) => s + (Number(i.qty) || 1), 0);
+            const totalPrice = selected.reduce((s, i) => s + ((Number(i.harga) || 0) * (Number(i.qty) || 1)), 0);
+            const countEl = document.getElementById('cart-selected-count');
+            const totalEl = document.getElementById('cart-selected-total');
+            if (countEl) countEl.textContent = String(totalQty);
+            if (totalEl) totalEl.textContent = formatRupiah(totalPrice);
+        }
+
+        function checkoutCartToWhatsApp() {
+            const selected = catalogCart.filter(i => i.checked !== false);
+            if (selected.length === 0) {
+                showToast('Centang minimal 1 produk di keranjang untuk checkout!', 'error');
+                return;
+            }
+            const waPhone = (invoiceSettings.companyPhone || '6285175489495').replace(/[^\d]/g, '').replace(/^0/, '62');
+            let grandTotal = 0;
+            const lines = selected.map((item, idx) => {
+                const sub = (Number(item.harga) || 0) * (Number(item.qty) || 1);
+                grandTotal += sub;
+                const varTxt = item.variantName ? ` (${item.variantName})` : '';
+                return `${idx + 1}. *${item.nama}*${varTxt}\n   ${item.qty}x @ ${formatRupiah(item.harga)} = *${formatRupiah(sub)}*`;
+            });
+            const pesan = `Halo *HOME SECURE*, saya ingin melakukan pemesanan produk berikut:\n\n${lines.join('\n\n')}\n\n*Total Pesanan: ${formatRupiah(grandTotal)}*\n\nMohon info langkah selanjutnya & jadwal pemasangan/pengiriman. Terima kasih!`;
+            window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(pesan)}`, '_blank', 'noopener,noreferrer');
+        }
+
+        function selectCatalogDetailVariant(prodId, varIdx) {
+            const p = products.find(x => String(x.id) === String(prodId));
+            if (!p) return;
+            const variants = Array.isArray(p.variants) ? p.variants : [];
+            if (!variants[varIdx]) return;
+            selectedCatalogVariantIdx = varIdx;
+            const chosen = variants[varIdx];
+
+            document.getElementById('detail-prod-price').textContent = formatRupiah(chosen.harga);
+            const badge = document.getElementById('detail-selected-variant-badge');
+            if (badge) badge.textContent = chosen.nama;
+
+            const listEl = document.getElementById('detail-prod-variants-list');
+            if (listEl) {
+                listEl.innerHTML = variants.map((v, i) => {
+                    const active = i === varIdx;
+                    return `<button type="button" onclick="selectCatalogDetailVariant('${p.id}', ${i})" class="px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${active ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:border-blue-400'}">${v.nama}</button>`;
+                }).join('');
+            }
+
+            const cartBtn = document.getElementById('detail-prod-cart-btn');
+            if (cartBtn) {
+                cartBtn.onclick = () => {
+                    addItemToCatalogCart(p, chosen);
+                };
+            }
+
+            document.getElementById('detail-prod-order-btn').onclick = () => {
+                const waPhone = (invoiceSettings.companyPhone || '6285175489495').replace(/[^\d]/g, '').replace(/^0/, '62');
+                const msg = `Halo HOME SECURE, saya tertarik dengan produk *${p.nama}* (Varian: *${chosen.nama}* — ${formatRupiah(chosen.harga)}). Mohon info detail & ketersediaannya.`;
+                window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+            };
         }
 
         function openCatalogDetail(id) {
             const p = products.find(x => String(x.id) === String(id));
             if (!p) return;
+            const priceSummary = getProductPriceSummary(p);
             document.getElementById('detail-prod-cat').textContent = p.kategori || 'SMART LOCK';
             document.getElementById('detail-prod-img').src = p.foto || 'https://placehold.co/400x400/e2e8f0/64748b?text=Produk';
             document.getElementById('detail-prod-name').textContent = p.nama;
-            document.getElementById('detail-prod-price').textContent = formatRupiah(p.harga);
             document.getElementById('detail-prod-desc').textContent = p.deskripsi || 'Produk original bergaransi resmi HOME SECURE.';
-            document.getElementById('detail-prod-order-btn').onclick = () => {
-                const waPhone = (invoiceSettings.companyPhone || '6285175489495').replace(/[^\d]/g, '').replace(/^0/, '62');
-                const msg = `Halo HOME SECURE, saya tertarik dengan produk *${p.nama}* (${formatRupiah(p.harga)}). Mohon info detail & ketersediaannya.`;
-                window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
-            };
+
+            const varWrap = document.getElementById('detail-prod-variants-wrap');
+            if (priceSummary.hasVariants) {
+                varWrap?.classList.remove('hidden');
+                selectCatalogDetailVariant(p.id, 0);
+            } else {
+                varWrap?.classList.add('hidden');
+                document.getElementById('detail-prod-price').textContent = formatRupiah(p.harga);
+                const cartBtn = document.getElementById('detail-prod-cart-btn');
+                if (cartBtn) {
+                    cartBtn.onclick = () => {
+                        addItemToCatalogCart(p, null);
+                    };
+                }
+                document.getElementById('detail-prod-order-btn').onclick = () => {
+                    const waPhone = (invoiceSettings.companyPhone || '6285175489495').replace(/[^\d]/g, '').replace(/^0/, '62');
+                    const msg = `Halo HOME SECURE, saya tertarik dengan produk *${p.nama}* (${formatRupiah(p.harga)}). Mohon info detail & ketersediaannya.`;
+                    window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+                };
+            }
+
             document.getElementById('catalog-detail-modal').classList.remove('hidden');
             safeRefreshIcons();
         }
