@@ -1367,16 +1367,58 @@
                 </div>
                 <form onsubmit="handleProductSubmit(event)" class="space-y-3">
                     <input type="hidden" id="edit-prod-id" value="">
-                    <div class="flex items-center gap-3">
-                        <img id="prod-photo-preview" src="https://placehold.co/200x200/e2e8f0/64748b?text=Produk" alt="Preview" class="w-16 h-16 rounded-xl object-cover border border-slate-200">
-                        <div class="flex-1 space-y-1.5">
-                            <label class="inline-block px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-bold cursor-pointer">Upload Foto<input type="file" accept="image/*" onchange="handleProductPhotoFile(event)" class="hidden"></label>
-                            <input type="url" id="prod-photo-url" oninput="handleProductPhotoUrlInput(this.value)" placeholder="Atau tempel URL foto..." class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px]">
+                    <div class="space-y-2">
+                        <label class="block text-xs font-bold">Foto Produk (maks. 2 foto)</label>
+                        <div class="flex items-center gap-3">
+                            <div class="relative shrink-0">
+                                <img id="prod-photo-preview" src="https://placehold.co/200x200/e2e8f0/64748b?text=Foto+1" alt="Preview" class="w-16 h-16 rounded-xl object-cover border border-slate-200">
+                                <span class="absolute -top-1.5 -left-1.5 bg-blue-600 text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center">1</span>
+                            </div>
+                            <div class="flex-1 space-y-1.5">
+                                <div class="flex items-center gap-1.5">
+                                    <label class="inline-block px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-bold cursor-pointer">Upload Foto 1<input type="file" accept="image/*" onchange="handleProductPhotoFile(event)" class="hidden"></label>
+                                    <button type="button" onclick="clearProductPhoto(1)" class="px-2 py-1.5 rounded-lg bg-slate-100 text-slate-500 text-[11px] font-bold">Hapus</button>
+                                </div>
+                                <input type="url" id="prod-photo-url" oninput="handleProductPhotoUrlInput(this.value)" placeholder="Atau tempel URL foto 1..." class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px]">
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div class="relative shrink-0">
+                                <img id="prod-photo2-preview" src="https://placehold.co/200x200/e2e8f0/64748b?text=Foto+2" alt="Preview 2" class="w-16 h-16 rounded-xl object-cover border border-slate-200">
+                                <span class="absolute -top-1.5 -left-1.5 bg-blue-600 text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center">2</span>
+                            </div>
+                            <div class="flex-1 space-y-1.5">
+                                <div class="flex items-center gap-1.5">
+                                    <label class="inline-block px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-bold cursor-pointer">Upload Foto 2<input type="file" accept="image/*" onchange="handleProductPhotoFile(event, 2)" class="hidden"></label>
+                                    <button type="button" onclick="clearProductPhoto(2)" class="px-2 py-1.5 rounded-lg bg-slate-100 text-slate-500 text-[11px] font-bold">Hapus</button>
+                                </div>
+                                <input type="url" id="prod-photo2-url" oninput="handleProductPhotoUrlInput(this.value, 2)" placeholder="Atau tempel URL foto 2..." class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px]">
+                            </div>
                         </div>
                     </div>
                     <div><label class="block text-xs font-bold mb-1">Nama Produk</label><input type="text" id="prod-nama" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold"></div>
                     <div><label class="block text-xs font-bold mb-1">Kategori</label><div id="prod-category-options" class="flex flex-wrap gap-1.5"></div></div>
                     <div><label class="block text-xs font-bold mb-1">Harga Jual (Rp)</label><input type="text" inputmode="numeric" id="prod-harga" oninput="handleProductPriceInput(this)" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-extrabold"></div>
+                    <div class="bg-slate-50/80 border border-slate-200 rounded-2xl p-3 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <label class="block text-xs font-bold">Varian Produk <span class="text-slate-400 font-semibold">(opsional)</span></label>
+                                <p class="text-[10px] text-slate-500">Contoh: Warna Hitam / Silver, Tipe A / B — tiap varian bisa beda harga.</p>
+                            </div>
+                            <button type="button" onclick="addProductVariantRow()" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-blue-600 text-white text-[11px] font-extrabold flex items-center gap-1"><i data-lucide="plus" class="w-3 h-3"></i>Varian</button>
+                        </div>
+                        <div id="prod-variants-container" class="space-y-1.5"></div>
+                    </div>
+                    <div class="flex items-center justify-between bg-slate-50/80 border border-slate-200 rounded-2xl px-3 py-2.5">
+                        <div>
+                            <span class="block text-xs font-bold">Tayang di Katalog Customer</span>
+                            <span class="text-[10px] text-slate-500">ON = produk tampil di katalog customer</span>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="prod-tayang" class="sr-only peer" checked>
+                            <div class="w-10 h-[22px] bg-slate-300 rounded-full peer-checked:bg-emerald-500 transition after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:w-4 after:h-4 after:bg-white after:rounded-full after:shadow after:transition peer-checked:after:translate-x-[18px]"></div>
+                        </label>
+                    </div>
                     <div><label class="block text-xs font-bold mb-1">Deskripsi</label><textarea id="prod-deskripsi" rows="3" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs resize-none"></textarea></div>
                     <div class="grid grid-cols-3 gap-2 pt-1">
                         <button type="button" onclick="closeProductModal()" class="py-2.5 rounded-xl bg-slate-100 text-xs font-bold">Batal</button>
@@ -1417,6 +1459,10 @@
                         </button>
                         <button type="button" onclick="copyCustomerCatalogLink()" class="bg-white text-blue-800 hover:bg-sky-50 text-[10px] font-extrabold px-2.5 py-1 rounded-md shadow-2xs shrink-0 transition">
                             Salin Link
+                        </button>
+                        <button type="button" onclick="openCartModal()" aria-label="Keranjang" class="relative p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white shrink-0 transition">
+                            <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+                            <span id="cart-badge-header" class="hidden absolute -top-1.5 -right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">0</span>
                         </button>
                     </div>
                 </div>
@@ -1523,8 +1569,13 @@
                 </div>
             </div>
 
-            <div class="bg-white border-t border-slate-200 p-3 shrink-0">
-                <button type="button" onclick="shareFullCatalogToWA()" class="w-full py-3 rounded-2xl bg-[#25D366] hover:bg-[#20bd5a] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-md">
+            <div class="bg-white border-t border-slate-200 p-3 shrink-0 flex items-center gap-2">
+                <button type="button" onclick="openCartModal()" class="relative shrink-0 py-3 px-4 rounded-2xl bg-blue-50 border border-blue-200 text-blue-700 text-xs font-extrabold flex items-center justify-center gap-1.5">
+                    <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+                    <span>Keranjang</span>
+                    <span id="cart-badge-bottom" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">0</span>
+                </button>
+                <button type="button" onclick="shareFullCatalogToWA()" class="flex-1 py-3 rounded-2xl bg-[#25D366] hover:bg-[#20bd5a] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-md">
                     <i data-lucide="message-circle" class="w-4 h-4"></i>
                     <span>Konsultasi & Pesan via WhatsApp</span>
                 </button>
@@ -1545,13 +1596,31 @@
 
                 <!-- Konten Scrollable: Gambar Full Utuh + Deskripsi Sesuai Enter & Paragraf -->
                 <div class="flex-1 overflow-y-auto p-4 space-y-3.5">
-                    <div class="w-full bg-slate-50 border border-slate-200/80 rounded-2xl p-2 flex items-center justify-center">
-                        <img id="detail-prod-img" src="" alt="Produk" onerror="this.src='https://placehold.co/400x400/e2e8f0/64748b?text=Produk'" class="w-full h-auto max-h-[52vh] object-contain rounded-xl">
+                    <div class="relative w-full bg-slate-50 border border-slate-200/80 rounded-2xl overflow-hidden">
+                        <div id="detail-slider-track" onscroll="handleDetailSliderScroll()" class="flex overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth"></div>
+                        <button type="button" id="detail-slide-prev" onclick="slideDetailImage(-1)" class="hidden absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 shadow text-slate-700 flex items-center justify-center"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                        <button type="button" id="detail-slide-next" onclick="slideDetailImage(1)" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 shadow text-slate-700 flex items-center justify-center"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                        <div id="detail-slide-dots" class="absolute bottom-2 left-0 right-0 flex items-center justify-center gap-1.5"></div>
+                        <span id="detail-slide-counter" class="hidden absolute top-2 right-2 bg-slate-900/60 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">1/1</span>
                     </div>
 
                     <div class="space-y-1">
                         <h3 id="detail-prod-name" class="text-base sm:text-lg font-extrabold text-slate-900 leading-snug">Nama Produk</h3>
                         <p id="detail-prod-price" class="text-base sm:text-lg font-extrabold text-blue-700 tabular-nums">Rp 0</p>
+                    </div>
+
+                    <div id="detail-variant-wrap" class="hidden space-y-1.5">
+                        <span class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">Pilih Varian</span>
+                        <div id="detail-variant-options" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Jumlah</span>
+                        <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-1">
+                            <button type="button" onclick="changeDetailQty(-1)" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-700 flex items-center justify-center"><i data-lucide="minus" class="w-3.5 h-3.5"></i></button>
+                            <span id="detail-qty" class="w-6 text-center text-xs font-extrabold tabular-nums">1</span>
+                            <button type="button" onclick="changeDetailQty(1)" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-700 flex items-center justify-center"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>
+                        </div>
                     </div>
 
                     <div class="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-3.5 space-y-1.5">
@@ -1561,10 +1630,49 @@
                 </div>
 
                 <!-- Footer Tombol WhatsApp -->
-                <div class="p-4 pt-2.5 border-t border-slate-100 bg-white shrink-0">
-                    <button type="button" id="detail-prod-order-btn" class="w-full py-3 rounded-2xl bg-[#25D366] hover:bg-[#20bd5a] active:scale-[0.99] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-md transition">
+                <div class="p-4 pt-2.5 border-t border-slate-100 bg-white shrink-0 flex items-center gap-2">
+                    <button type="button" onclick="addDetailProductToCart()" class="shrink-0 py-3 px-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-blue-700 text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-[0.99] transition">
+                        <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+                        <span>+ Keranjang</span>
+                    </button>
+                    <button type="button" id="detail-prod-order-btn" class="flex-1 py-3 rounded-2xl bg-[#25D366] hover:bg-[#20bd5a] active:scale-[0.99] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-md transition">
                         <i data-lucide="send" class="w-4 h-4"></i>
                         <span>Pesan Sekarang via WhatsApp</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== MODAL KERANJANG CUSTOMER ==================== -->
+        <div id="cart-modal" class="hidden fixed sm:absolute inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div onclick="closeCartModal()" class="absolute inset-0"></div>
+            <div class="relative bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-[440px] max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden z-10">
+                <div class="flex items-center justify-between px-4 pt-4 pb-2.5 border-b border-slate-100 shrink-0">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center"><i data-lucide="shopping-cart" class="w-4 h-4"></i></div>
+                        <div>
+                            <h3 class="text-sm font-extrabold text-slate-900 leading-tight">Keranjang Saya</h3>
+                            <p class="text-[10px] text-slate-500">Centang produk yang ingin di-order via WhatsApp</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeCartModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+                <div id="cart-select-all-bar" class="hidden flex items-center justify-between px-4 py-2 bg-slate-50 border-b border-slate-100 shrink-0">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="cart-select-all" onchange="toggleSelectAllCart(this.checked)" class="w-4 h-4 accent-blue-600">
+                        <span class="text-[11px] font-bold text-slate-700">Pilih Semua</span>
+                    </label>
+                    <button type="button" onclick="removeCheckedCartItems()" class="text-[11px] font-bold text-rose-600">Hapus yang dicentang</button>
+                </div>
+                <div id="cart-items-container" class="flex-1 overflow-y-auto p-3.5 space-y-2"></div>
+                <div class="p-4 pt-3 border-t border-slate-100 bg-white shrink-0 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-500">Total (<span id="cart-checked-count">0</span> item dipilih)</span>
+                        <span id="cart-checked-total" class="text-base font-extrabold text-blue-700 tabular-nums">Rp 0</span>
+                    </div>
+                    <button type="button" onclick="orderCheckedCartViaWA()" class="w-full py-3 rounded-2xl bg-[#25D366] hover:bg-[#20bd5a] active:scale-[0.99] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-md transition">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                        <span>Order yang Dicentang via WhatsApp</span>
                     </button>
                 </div>
             </div>
@@ -1713,6 +1821,13 @@
         let activeCatalogCategoryFilter = 'Semua';
         let isPublicCatalogMode = false;
         let currentProductPhotoData = '';
+        let currentProductPhotoData2 = '';
+        let currentProductVariants = [];
+        let customerCart = [];
+        let detailSlideIndex = 0;
+        let detailSelectedVariantIdx = -1;
+        let detailCurrentProductId = '';
+        const CART_STORAGE_KEY = 'homesecure_customer_cart_v1';
         let pendingDeleteId = null;
         let pendingDeleteType = 'order';
         let annualChartInstance = null;
@@ -3395,14 +3510,32 @@
             inputEl.value = formatInputNumber(parseCurrencyString(inputEl.value));
         }
 
-        function handleProductPhotoUrlInput(urlVal) {
-            const trimmed = (urlVal || '').trim();
-            currentProductPhotoData = trimmed;
-            const prev = document.getElementById('prod-photo-preview');
-            if (prev) prev.src = trimmed || 'https://placehold.co/200x200/e2e8f0/64748b?text=Produk';
+        const PROD_PH1 = 'https://placehold.co/200x200/e2e8f0/64748b?text=Foto+1';
+        const PROD_PH2 = 'https://placehold.co/200x200/e2e8f0/64748b?text=Foto+2';
+
+        function setProductPhotoSlot(slot, data) {
+            if (slot === 2) {
+                currentProductPhotoData2 = data || '';
+                const prev2 = document.getElementById('prod-photo2-preview');
+                if (prev2) prev2.src = currentProductPhotoData2 || PROD_PH2;
+            } else {
+                currentProductPhotoData = data || '';
+                const prev = document.getElementById('prod-photo-preview');
+                if (prev) prev.src = currentProductPhotoData || PROD_PH1;
+            }
         }
 
-        function handleProductPhotoFile(event) {
+        function clearProductPhoto(slot) {
+            setProductPhotoSlot(slot, '');
+            const urlEl = document.getElementById(slot === 2 ? 'prod-photo2-url' : 'prod-photo-url');
+            if (urlEl) urlEl.value = '';
+        }
+
+        function handleProductPhotoUrlInput(urlVal, slot = 1) {
+            setProductPhotoSlot(slot, (urlVal || '').trim());
+        }
+
+        function handleProductPhotoFile(event, slot = 1) {
             const file = event.target.files?.[0];
             if (!file) return;
             const reader = new FileReader();
@@ -3415,13 +3548,85 @@
                     if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
                     canvas.width = w; canvas.height = h;
                     canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-                    currentProductPhotoData = canvas.toDataURL('image/jpeg', 0.82);
-                    const prev = document.getElementById('prod-photo-preview');
-                    if (prev) prev.src = currentProductPhotoData;
+                    setProductPhotoSlot(slot, canvas.toDataURL('image/jpeg', 0.82));
                 };
                 img.src = e.target.result;
             };
             reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        // ---------- VARIAN PRODUK ----------
+        function escapeHtmlAttr(str) {
+            return String(str ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        function getProductVariants(p) {
+            return Array.isArray(p?.varian) ? p.varian.filter(v => v && (v.nama || '').trim()) : [];
+        }
+
+        function getProductPhotos(p) {
+            return [p?.foto, p?.foto2].filter(x => x && String(x).trim());
+        }
+
+        function isProductTayang(p) {
+            return p && p.tayang !== false;
+        }
+
+        function getProductPriceLabel(p) {
+            const vars = getProductVariants(p);
+            if (!vars.length) return formatRupiah(p.harga);
+            const prices = vars.map(v => Number(v.harga) || 0);
+            const min = Math.min(...prices), max = Math.max(...prices);
+            return min === max ? formatRupiah(min) : `${formatRupiah(min)} - ${formatRupiah(max)}`;
+        }
+
+        function renderProductVariantRows() {
+            const wrap = document.getElementById('prod-variants-container');
+            if (!wrap) return;
+            if (!currentProductVariants.length) {
+                wrap.innerHTML = `<p class="text-[10px] text-slate-400 italic">Belum ada varian. Produk memakai Harga Jual di atas.</p>`;
+                return;
+            }
+            wrap.innerHTML = currentProductVariants.map((v, i) => `
+                <div class="flex items-center gap-1.5">
+                    <input type="text" value="${escapeHtmlAttr(v.nama)}" oninput="updateProductVariantField(${i}, 'nama', this.value)" placeholder="Nama varian" class="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold">
+                    <div class="relative w-[42%] shrink-0">
+                        <span class="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">Rp</span>
+                        <input type="text" inputmode="numeric" value="${v.harga ? formatInputNumber(v.harga) : ''}" oninput="this.value = formatInputNumber(parseCurrencyString(this.value)); updateProductVariantField(${i}, 'harga', this.value)" placeholder="Harga" class="w-full bg-white border border-slate-200 rounded-lg pl-7 pr-2 py-1.5 text-[11px] font-extrabold tabular-nums">
+                    </div>
+                    <button type="button" onclick="removeProductVariantRow(${i})" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 bg-white border border-slate-200 shrink-0"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+            `).join('');
+            safeRefreshIcons();
+        }
+
+        function addProductVariantRow() {
+            const baseHarga = parseCurrencyString(document.getElementById('prod-harga')?.value || '0');
+            currentProductVariants.push({ nama: '', harga: baseHarga || 0 });
+            renderProductVariantRows();
+            const inputs = document.querySelectorAll('#prod-variants-container input[type="text"]');
+            if (inputs.length >= 2) inputs[inputs.length - 2].focus();
+        }
+
+        function removeProductVariantRow(idx) {
+            currentProductVariants.splice(idx, 1);
+            renderProductVariantRows();
+        }
+
+        function updateProductVariantField(idx, field, value) {
+            if (!currentProductVariants[idx]) return;
+            currentProductVariants[idx][field] = field === 'harga' ? parseCurrencyString(value) : value;
+        }
+
+        function toggleProductTayang(id) {
+            const idx = products.findIndex(p => String(p.id) === String(id));
+            if (idx === -1) return;
+            products[idx].tayang = !isProductTayang(products[idx]);
+            saveProducts();
+            if (window.CloudDB) window.CloudDB.saveProduct(products[idx]);
+            renderProductsList();
+            showToast(products[idx].tayang ? `"${products[idx].nama}" tayang di katalog (ON)` : `"${products[idx].nama}" disembunyikan dari katalog (OFF)`, products[idx].tayang ? 'success' : 'info');
         }
 
         function openProductModal() {
@@ -3430,8 +3635,12 @@
             document.getElementById('prod-harga').value = '';
             document.getElementById('prod-deskripsi').value = '';
             document.getElementById('prod-photo-url').value = '';
-            currentProductPhotoData = '';
-            document.getElementById('prod-photo-preview').src = 'https://placehold.co/200x200/e2e8f0/64748b?text=Produk';
+            document.getElementById('prod-photo2-url').value = '';
+            setProductPhotoSlot(1, '');
+            setProductPhotoSlot(2, '');
+            currentProductVariants = [];
+            renderProductVariantRows();
+            document.getElementById('prod-tayang').checked = true;
             renderProductCategoryOptions();
             document.getElementById('prod-form-title').textContent = 'Tambah Produk Baru';
             document.getElementById('prod-submit-text').textContent = 'Simpan Produk';
@@ -3450,9 +3659,13 @@
             document.getElementById('prod-nama').value = prod.nama || '';
             document.getElementById('prod-harga').value = formatInputNumber(prod.harga || 0);
             document.getElementById('prod-deskripsi').value = prod.deskripsi || '';
-            currentProductPhotoData = prod.foto || '';
+            setProductPhotoSlot(1, prod.foto || '');
+            setProductPhotoSlot(2, prod.foto2 || '');
             document.getElementById('prod-photo-url').value = (prod.foto || '').startsWith('http') ? prod.foto : '';
-            document.getElementById('prod-photo-preview').src = prod.foto || 'https://placehold.co/200x200/e2e8f0/64748b?text=Produk';
+            document.getElementById('prod-photo2-url').value = (prod.foto2 || '').startsWith('http') ? prod.foto2 : '';
+            currentProductVariants = getProductVariants(prod).map(v => ({ nama: v.nama, harga: Number(v.harga) || 0 }));
+            renderProductVariantRows();
+            document.getElementById('prod-tayang').checked = isProductTayang(prod);
             renderProductCategoryOptions(prod.kategori || '');
             document.getElementById('prod-form-title').textContent = 'Edit Produk';
             document.getElementById('prod-submit-text').textContent = 'Simpan Perubahan';
@@ -3479,7 +3692,12 @@
                 kategori,
                 harga,
                 deskripsi,
-                foto: currentProductPhotoData || ''
+                foto: currentProductPhotoData || currentProductPhotoData2 || '',
+                foto2: currentProductPhotoData ? (currentProductPhotoData2 || '') : '',
+                varian: currentProductVariants
+                    .map(v => ({ nama: (v.nama || '').trim(), harga: Number(v.harga) || 0 }))
+                    .filter(v => v.nama),
+                tayang: document.getElementById('prod-tayang').checked
             };
 
             if (editId) {
@@ -3547,20 +3765,37 @@
                 container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-slate-200/80"><p class="text-xs font-bold text-slate-700">Belum ada produk di kategori ini</p></div>`;
                 return;
             }
-            container.innerHTML = filtered.map(p => `
-                <div class="bg-white rounded-2xl p-3 border border-slate-200/90 flex items-center gap-3 shadow-2xs">
-                    <img src="${p.foto || 'https://placehold.co/200x200/e2e8f0/64748b?text=Produk'}" onerror="this.src='https://placehold.co/200x200/e2e8f0/64748b?text=Produk'" alt="${p.nama}" class="w-16 h-16 rounded-xl object-cover bg-slate-100 shrink-0">
+            container.innerHTML = filtered.map(p => {
+                const on = isProductTayang(p);
+                const vars = getProductVariants(p);
+                const photoCount = getProductPhotos(p).length;
+                return `
+                <div class="bg-white rounded-2xl p-3 border ${on ? 'border-slate-200/90' : 'border-slate-200/90 bg-slate-50/80'} flex items-center gap-3 shadow-2xs">
+                    <div class="relative shrink-0">
+                        <img src="${p.foto || 'https://placehold.co/200x200/e2e8f0/64748b?text=Produk'}" onerror="this.src='https://placehold.co/200x200/e2e8f0/64748b?text=Produk'" alt="${p.nama}" class="w-16 h-16 rounded-xl object-cover bg-slate-100 ${on ? '' : 'opacity-50 grayscale'}">
+                        ${photoCount > 1 ? `<span class="absolute bottom-1 right-1 bg-slate-900/70 text-white text-[8px] font-bold px-1 rounded">${photoCount} foto</span>` : ''}
+                    </div>
                     <div class="min-w-0 flex-1">
-                        <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">${p.kategori || 'SMART LOCK'}</span>
+                        <div class="flex items-center gap-1 flex-wrap">
+                            <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">${p.kategori || 'SMART LOCK'}</span>
+                            ${vars.length ? `<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-violet-50 text-violet-700">${vars.length} varian</span>` : ''}
+                        </div>
                         <h4 class="text-xs sm:text-sm font-extrabold text-slate-900 truncate mt-1">${p.nama}</h4>
-                        <p class="text-xs font-extrabold text-blue-700 tabular-nums mt-0.5">${formatRupiah(p.harga)}</p>
+                        <p class="text-xs font-extrabold text-blue-700 tabular-nums mt-0.5">${getProductPriceLabel(p)}</p>
+                        <button type="button" onclick="toggleProductTayang('${p.id}')" title="ON = tayang di katalog customer" class="mt-1.5 inline-flex items-center gap-1.5">
+                            <span class="relative inline-block w-8 h-[18px] rounded-full transition ${on ? 'bg-emerald-500' : 'bg-slate-300'}">
+                                <span class="absolute top-[2px] ${on ? 'left-[16px]' : 'left-[2px]'} w-[14px] h-[14px] bg-white rounded-full shadow transition-all"></span>
+                            </span>
+                            <span class="text-[10px] font-extrabold ${on ? 'text-emerald-600' : 'text-slate-400'}">${on ? 'ON · Tayang' : 'OFF · Disembunyikan'}</span>
+                        </button>
                     </div>
                     <div class="flex flex-col gap-1 shrink-0">
                         <button type="button" onclick="startEditProduct('${p.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
                         <button type="button" onclick="promptDeleteProduct('${p.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
                     </div>
                 </div>
-            `).join('');
+            `;
+            }).join('');
             safeRefreshIcons();
         }
 
@@ -3622,6 +3857,7 @@
             if (!grid) return;
             const q = (document.getElementById('catalog-search-input')?.value || '').trim().toLowerCase();
             const filtered = products.filter(p => {
+                if (!isProductTayang(p)) return false;
                 const mCat = activeCatalogCategoryFilter === 'Semua' || p.kategori === activeCatalogCategoryFilter;
                 const mQ = (p.nama || '').toLowerCase().includes(q) || (p.deskripsi || '').toLowerCase().includes(q);
                 return mCat && mQ;
@@ -3633,39 +3869,344 @@
                 grid.innerHTML = `<div class="col-span-2 bg-white rounded-2xl p-8 text-center border border-slate-200/80"><p class="text-xs font-bold text-slate-600">Produk belum tersedia</p></div>`;
                 return;
             }
-            grid.innerHTML = filtered.map(p => `
+            grid.innerHTML = filtered.map(p => {
+                const vars = getProductVariants(p);
+                const photoCount = getProductPhotos(p).length;
+                return `
                 <div onclick="openCatalogDetail('${p.id}')" class="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-2xs cursor-pointer flex flex-col">
-                    <img src="${p.foto || 'https://placehold.co/300x300/e2e8f0/64748b?text=Produk'}" onerror="this.src='https://placehold.co/300x300/e2e8f0/64748b?text=Produk'" alt="${p.nama}" class="w-full h-36 object-cover bg-slate-100">
+                    <div class="relative">
+                        <img src="${p.foto || 'https://placehold.co/300x300/e2e8f0/64748b?text=Produk'}" onerror="this.src='https://placehold.co/300x300/e2e8f0/64748b?text=Produk'" alt="${p.nama}" class="w-full h-36 object-cover bg-slate-100">
+                        ${photoCount > 1 ? `<span class="absolute top-1.5 right-1.5 bg-slate-900/60 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full">${photoCount} foto</span>` : ''}
+                    </div>
                     <div class="p-2.5 flex-1 flex flex-col justify-between">
                         <div>
                             <span class="text-[9px] font-extrabold text-blue-600 uppercase">${p.kategori || 'SMART LOCK'}</span>
                             <h4 class="text-xs font-extrabold text-slate-900 line-clamp-2 mt-0.5">${p.nama}</h4>
+                            ${vars.length ? `<span class="inline-block mt-1 text-[9px] font-bold text-violet-700 bg-violet-50 px-1.5 py-0.5 rounded">${vars.length} varian</span>` : ''}
                         </div>
-                        <p class="text-xs font-extrabold text-blue-700 tabular-nums mt-2">${formatRupiah(p.harga)}</p>
+                        <div class="flex items-end justify-between gap-1 mt-2">
+                            <p class="text-xs font-extrabold text-blue-700 tabular-nums leading-tight">${getProductPriceLabel(p)}</p>
+                            <button type="button" onclick="event.stopPropagation(); quickAddToCart('${p.id}')" aria-label="Tambah ke keranjang" class="shrink-0 w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-2xs"><i data-lucide="shopping-cart" class="w-3.5 h-3.5"></i></button>
+                        </div>
                     </div>
                 </div>
-            `).join('');
+            `;
+            }).join('');
+            safeRefreshIcons();
+            updateCartBadges();
         }
+
+        function getCompanyWAPhone() {
+            return (invoiceSettings.companyPhone || '6285175489495').replace(/[^\d]/g, '').replace(/^0/, '62');
+        }
+
+        let detailQty = 1;
 
         function openCatalogDetail(id) {
             const p = products.find(x => String(x.id) === String(id));
             if (!p) return;
+            detailCurrentProductId = p.id;
+            detailQty = 1;
+            const vars = getProductVariants(p);
+            detailSelectedVariantIdx = vars.length ? 0 : -1;
             document.getElementById('detail-prod-cat').textContent = p.kategori || 'SMART LOCK';
-            document.getElementById('detail-prod-img').src = p.foto || 'https://placehold.co/400x400/e2e8f0/64748b?text=Produk';
             document.getElementById('detail-prod-name').textContent = p.nama;
-            document.getElementById('detail-prod-price').textContent = formatRupiah(p.harga);
             document.getElementById('detail-prod-desc').textContent = p.deskripsi || 'Produk original bergaransi resmi HOME SECURE.';
+            renderDetailSlider(p);
+            renderDetailVariantOptions();
+            document.getElementById('detail-qty').textContent = detailQty;
             document.getElementById('detail-prod-order-btn').onclick = () => {
-                const waPhone = (invoiceSettings.companyPhone || '6285175489495').replace(/[^\d]/g, '').replace(/^0/, '62');
-                const msg = `Halo HOME SECURE, saya tertarik dengan produk *${p.nama}* (${formatRupiah(p.harga)}). Mohon info detail & ketersediaannya.`;
-                window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+                const cur = products.find(x => String(x.id) === String(detailCurrentProductId));
+                if (!cur) return;
+                const v = getProductVariants(cur)[detailSelectedVariantIdx];
+                const harga = v ? (Number(v.harga) || 0) : (Number(cur.harga) || 0);
+                const namaFull = v ? `${cur.nama} (Varian: ${v.nama})` : cur.nama;
+                const qtyText = detailQty > 1 ? ` x${detailQty}` : '';
+                const msg = `Halo HOME SECURE, saya tertarik dengan produk *${namaFull}*${qtyText} (${formatRupiah(harga)}). Mohon info detail & ketersediaannya.`;
+                window.open(`https://wa.me/${getCompanyWAPhone()}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
             };
             document.getElementById('catalog-detail-modal').classList.remove('hidden');
             safeRefreshIcons();
         }
 
+        function renderDetailSlider(p) {
+            const photos = getProductPhotos(p);
+            const list = photos.length ? photos : ['https://placehold.co/400x400/e2e8f0/64748b?text=Produk'];
+            const track = document.getElementById('detail-slider-track');
+            track.innerHTML = list.map((src, i) => `
+                <div class="w-full shrink-0 snap-center flex items-center justify-center p-2 min-h-[220px]">
+                    <img src="${escapeHtmlAttr(src)}" alt="${escapeHtmlAttr(p.nama)} foto ${i + 1}" onerror="this.src='https://placehold.co/400x400/e2e8f0/64748b?text=Produk'" class="w-full h-auto max-h-[52vh] object-contain rounded-xl select-none" draggable="false">
+                </div>
+            `).join('');
+            track.scrollLeft = 0;
+            detailSlideIndex = 0;
+            const multi = list.length > 1;
+            document.getElementById('detail-slide-prev').classList.toggle('hidden', !multi);
+            document.getElementById('detail-slide-next').classList.toggle('hidden', !multi);
+            document.getElementById('detail-slide-counter').classList.toggle('hidden', !multi);
+            document.getElementById('detail-slide-dots').innerHTML = multi
+                ? list.map((_, i) => `<button type="button" onclick="goToDetailSlide(${i})" class="detail-dot h-1.5 rounded-full transition-all ${i === 0 ? 'w-4 bg-blue-600' : 'w-1.5 bg-slate-300'}"></button>`).join('')
+                : '';
+            updateDetailSlideUI(list.length);
+        }
+
+        function updateDetailSlideUI(total) {
+            const track = document.getElementById('detail-slider-track');
+            const count = total || track.children.length;
+            document.querySelectorAll('#detail-slide-dots .detail-dot').forEach((d, i) => {
+                d.className = `detail-dot h-1.5 rounded-full transition-all ${i === detailSlideIndex ? 'w-4 bg-blue-600' : 'w-1.5 bg-slate-300'}`;
+            });
+            const counter = document.getElementById('detail-slide-counter');
+            if (counter) counter.textContent = `${detailSlideIndex + 1}/${count}`;
+        }
+
+        function goToDetailSlide(i) {
+            const track = document.getElementById('detail-slider-track');
+            const count = track.children.length;
+            if (!count) return;
+            detailSlideIndex = (i + count) % count;
+            track.scrollTo({ left: detailSlideIndex * track.clientWidth, behavior: 'smooth' });
+            updateDetailSlideUI(count);
+        }
+
+        function slideDetailImage(dir) {
+            goToDetailSlide(detailSlideIndex + dir);
+        }
+
+        function handleDetailSliderScroll() {
+            const track = document.getElementById('detail-slider-track');
+            if (!track.clientWidth) return;
+            const idx = Math.round(track.scrollLeft / track.clientWidth);
+            if (idx !== detailSlideIndex) {
+                detailSlideIndex = idx;
+                updateDetailSlideUI(track.children.length);
+            }
+        }
+
+        function renderDetailVariantOptions() {
+            const p = products.find(x => String(x.id) === String(detailCurrentProductId));
+            if (!p) return;
+            const vars = getProductVariants(p);
+            const wrap = document.getElementById('detail-variant-wrap');
+            const opts = document.getElementById('detail-variant-options');
+            if (!vars.length) {
+                wrap.classList.add('hidden');
+                opts.innerHTML = '';
+                document.getElementById('detail-prod-price').textContent = formatRupiah(p.harga);
+                return;
+            }
+            wrap.classList.remove('hidden');
+            opts.innerHTML = vars.map((v, i) => {
+                const active = i === detailSelectedVariantIdx;
+                return `<button type="button" onclick="selectDetailVariant(${i})" class="px-3 py-1.5 rounded-xl border text-[11px] font-bold transition text-left ${active ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-600'}">
+                    <span class="block">${escapeHtmlAttr(v.nama)}</span>
+                    <span class="block text-[10px] font-extrabold tabular-nums ${active ? 'text-blue-600' : 'text-slate-400'}">${formatRupiah(v.harga)}</span>
+                </button>`;
+            }).join('');
+            const sel = vars[detailSelectedVariantIdx] || vars[0];
+            document.getElementById('detail-prod-price').textContent = formatRupiah(sel.harga);
+        }
+
+        function selectDetailVariant(i) {
+            detailSelectedVariantIdx = i;
+            renderDetailVariantOptions();
+        }
+
+        function changeDetailQty(delta) {
+            detailQty = Math.max(1, Math.min(99, detailQty + delta));
+            document.getElementById('detail-qty').textContent = detailQty;
+        }
+
         function closeCatalogDetail() {
             document.getElementById('catalog-detail-modal').classList.add('hidden');
+        }
+
+        // ==================== KERANJANG CUSTOMER ====================
+        function loadCart() {
+            try {
+                const raw = localStorage.getItem(CART_STORAGE_KEY);
+                customerCart = raw ? JSON.parse(raw) : [];
+                if (!Array.isArray(customerCart)) customerCart = [];
+            } catch (e) { customerCart = []; }
+        }
+
+        function saveCart() {
+            try { localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(customerCart)); } catch (e) {}
+        }
+
+        function getCartItemLive(item) {
+            // Sinkronkan harga/nama terbaru dari data produk
+            const p = products.find(x => String(x.id) === String(item.prodId));
+            if (!p) return { ...item, available: false };
+            let harga = Number(p.harga) || 0;
+            if (item.varian) {
+                const v = getProductVariants(p).find(x => x.nama === item.varian);
+                if (v) harga = Number(v.harga) || 0;
+                else harga = Number(item.harga) || harga;
+            }
+            return { ...item, nama: p.nama, harga, foto: p.foto || '', available: isProductTayang(p) };
+        }
+
+        function addToCart(prodId, varianNama, qty) {
+            const p = products.find(x => String(x.id) === String(prodId));
+            if (!p) return;
+            const key = `${p.id}||${varianNama || ''}`;
+            const existing = customerCart.find(c => c.key === key);
+            if (existing) {
+                existing.qty = Math.min(99, (Number(existing.qty) || 1) + qty);
+                existing.checked = true;
+            } else {
+                const v = varianNama ? getProductVariants(p).find(x => x.nama === varianNama) : null;
+                customerCart.push({ key, prodId: p.id, nama: p.nama, varian: varianNama || '', harga: v ? Number(v.harga) || 0 : Number(p.harga) || 0, qty, checked: true });
+            }
+            saveCart();
+            updateCartBadges();
+            showToast(`${p.nama}${varianNama ? ' (' + varianNama + ')' : ''} masuk keranjang`, 'success');
+        }
+
+        function addDetailProductToCart() {
+            const p = products.find(x => String(x.id) === String(detailCurrentProductId));
+            if (!p) return;
+            const v = getProductVariants(p)[detailSelectedVariantIdx];
+            addToCart(p.id, v ? v.nama : '', detailQty);
+            closeCatalogDetail();
+        }
+
+        function quickAddToCart(prodId) {
+            const p = products.find(x => String(x.id) === String(prodId));
+            if (!p) return;
+            // Produk bervarian -> buka preview untuk memilih varian
+            if (getProductVariants(p).length) {
+                openCatalogDetail(prodId);
+                showToast('Pilih varian dulu, lalu tekan + Keranjang', 'info');
+                return;
+            }
+            addToCart(p.id, '', 1);
+        }
+
+        function updateCartBadges() {
+            const total = customerCart.reduce((s, c) => s + (Number(c.qty) || 0), 0);
+            ['cart-badge-header', 'cart-badge-bottom'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.textContent = total > 99 ? '99+' : total;
+                el.classList.toggle('hidden', total === 0);
+            });
+        }
+
+        function openCartModal() {
+            renderCartModal();
+            document.getElementById('cart-modal').classList.remove('hidden');
+            safeRefreshIcons();
+        }
+
+        function closeCartModal() {
+            document.getElementById('cart-modal').classList.add('hidden');
+        }
+
+        function renderCartModal() {
+            const container = document.getElementById('cart-items-container');
+            const bar = document.getElementById('cart-select-all-bar');
+            if (!container) return;
+            if (!customerCart.length) {
+                bar.classList.add('hidden');
+                container.innerHTML = `<div class="py-10 text-center space-y-2">
+                    <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto"><i data-lucide="shopping-cart" class="w-6 h-6"></i></div>
+                    <p class="text-xs font-bold text-slate-700">Keranjang masih kosong</p>
+                    <p class="text-[11px] text-slate-500">Tambahkan produk dari katalog terlebih dahulu.</p>
+                </div>`;
+                updateCartSummary();
+                safeRefreshIcons();
+                return;
+            }
+            bar.classList.remove('hidden');
+            container.innerHTML = customerCart.map((raw, i) => {
+                const c = getCartItemLive(raw);
+                return `
+                <div class="flex items-center gap-2.5 bg-white border ${c.checked ? 'border-blue-300 bg-blue-50/40' : 'border-slate-200'} rounded-2xl p-2.5 transition">
+                    <input type="checkbox" ${c.checked ? 'checked' : ''} ${c.available ? '' : 'disabled'} onchange="toggleCartItemChecked(${i}, this.checked)" class="w-4 h-4 accent-blue-600 shrink-0">
+                    <img src="${escapeHtmlAttr(c.foto || 'https://placehold.co/120x120/e2e8f0/64748b?text=Produk')}" onerror="this.src='https://placehold.co/120x120/e2e8f0/64748b?text=Produk'" class="w-12 h-12 rounded-xl object-cover bg-slate-100 shrink-0" alt="">
+                    <div class="min-w-0 flex-1">
+                        <h4 class="text-[11px] font-extrabold text-slate-900 line-clamp-2 leading-snug">${escapeHtmlAttr(c.nama)}</h4>
+                        ${c.varian ? `<span class="text-[10px] font-bold text-violet-700">Varian: ${escapeHtmlAttr(c.varian)}</span>` : ''}
+                        ${c.available ? '' : `<span class="block text-[10px] font-bold text-rose-600">Produk sedang tidak tersedia</span>`}
+                        <div class="flex items-center justify-between mt-1 gap-1">
+                            <span class="text-[11px] font-extrabold text-blue-700 tabular-nums">${formatRupiah(c.harga)}</span>
+                            <div class="flex items-center gap-1">
+                                <button type="button" onclick="changeCartQty(${i}, -1)" class="w-6 h-6 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center"><i data-lucide="minus" class="w-3 h-3"></i></button>
+                                <span class="w-5 text-center text-[11px] font-extrabold tabular-nums">${c.qty}</span>
+                                <button type="button" onclick="changeCartQty(${i}, 1)" class="w-6 h-6 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center"><i data-lucide="plus" class="w-3 h-3"></i></button>
+                                <button type="button" onclick="removeCartItem(${i})" class="w-6 h-6 rounded-md text-slate-400 hover:text-rose-600 flex items-center justify-center ml-0.5"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+            updateCartSummary();
+            safeRefreshIcons();
+        }
+
+        function updateCartSummary() {
+            const live = customerCart.map(getCartItemLive);
+            const checked = live.filter(c => c.checked && c.available);
+            const total = checked.reduce((s, c) => s + c.harga * (Number(c.qty) || 1), 0);
+            document.getElementById('cart-checked-count').textContent = checked.length;
+            document.getElementById('cart-checked-total').textContent = formatRupiah(total);
+            const allEl = document.getElementById('cart-select-all');
+            const avail = live.filter(c => c.available);
+            if (allEl) allEl.checked = avail.length > 0 && avail.every(c => c.checked);
+            updateCartBadges();
+        }
+
+        function toggleCartItemChecked(i, val) {
+            if (!customerCart[i]) return;
+            customerCart[i].checked = val;
+            saveCart();
+            renderCartModal();
+        }
+
+        function toggleSelectAllCart(val) {
+            customerCart.forEach(c => { c.checked = val; });
+            saveCart();
+            renderCartModal();
+        }
+
+        function changeCartQty(i, delta) {
+            if (!customerCart[i]) return;
+            customerCart[i].qty = Math.max(1, Math.min(99, (Number(customerCart[i].qty) || 1) + delta));
+            saveCart();
+            renderCartModal();
+        }
+
+        function removeCartItem(i) {
+            customerCart.splice(i, 1);
+            saveCart();
+            renderCartModal();
+        }
+
+        function removeCheckedCartItems() {
+            const before = customerCart.length;
+            customerCart = customerCart.filter(c => !c.checked);
+            if (before === customerCart.length) { showToast('Belum ada produk yang dicentang', 'info'); return; }
+            saveCart();
+            renderCartModal();
+        }
+
+        function orderCheckedCartViaWA() {
+            const checked = customerCart.map(getCartItemLive).filter(c => c.checked && c.available);
+            if (!checked.length) {
+                showToast('Centang minimal 1 produk untuk di-order', 'error');
+                return;
+            }
+            let total = 0;
+            const lines = checked.map((c, i) => {
+                const qty = Number(c.qty) || 1;
+                const sub = c.harga * qty;
+                total += sub;
+                return `${i + 1}. *${c.nama}*${c.varian ? `\n    Varian : ${c.varian}` : ''}\n    ${qty} x ${formatRupiahWA(c.harga)} = ${formatRupiahWA(sub)}`;
+            });
+            const msg = `Halo HOME SECURE, saya ingin order produk berikut:\n\n${lines.join('\n')}\n\n*Total : ${formatRupiahWA(total)}*\n\nMohon info ketersediaan & proses pemesanannya. Terima kasih.`;
+            window.open(`https://wa.me/${getCompanyWAPhone()}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
         }
 
         function shareFullCatalogToWA() {
@@ -3677,7 +4218,7 @@
         function shareOrderToWA(id) {
             const o = orders.find(x => String(x.id) === String(id));
             if (!o) return;
-            const msg = `*ORDER HOME SECURE*\n• No. Order : ${o.noOrder}\n• Tanggal : ${formatDateIndo(o.tanggal)}\n• Sumber : ${o.sumber}\n• Harga Jual : ${formatRupiahWA(o.hargaJual)}\n• Status : ${o.status}`;
+            const msg = `*ORDER HOME SECURE*\n• No. Order : ${o.noOrder}\n• Tanggal : ${formatDateIndo(o.tanggal)}\n• Sumber : ${o.sumber}\n• Modal : ${formatRupiahWA(Number(o.modal) || 0)}\n• Harga Jual : ${formatRupiahWA(Number(o.hargaJual) || 0)}\n• Profit : ${formatRupiahWA(Number(o.profit) || 0)}\n• Status : ${o.status}`;
             window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
         }
 
@@ -4087,6 +4628,7 @@
             loadOrders();
             loadSchedules();
             loadProducts();
+            loadCart();
             loadCRMCustomers();
             loadInvoiceSettings();
             loadInvoices();
