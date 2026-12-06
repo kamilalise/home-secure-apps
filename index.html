@@ -4070,7 +4070,7 @@
         function shareOrderToWA(id) {
             const o = orders.find(x => x.id === id);
             if (!o) return;
-            const msg = `*LAPORAN ORDER - HOME SECURE*\n• No. Order : ${o.noOrder}\n• Tanggal : ${formatDateSlash(o.tanggal)}\n• Sumber : ${o.sumber}\n• Status : ${getOrderStatusLabel(o)}\n• Harga Jual : ${formatRupiah(o.hargaJual)}\n• Profit : ${formatRupiah(o.profit)}`;
+            const msg = `*ORDERAN BARU - HOME SECURE*\n• No. Order : ${o.noOrder}\n• Tanggal : ${formatDateSlash(o.tanggal)}\n• Sumber : ${o.sumber}\n• Status : ${getOrderStatusLabel(o)}\n• Harga Jual : ${formatRupiah(o.hargaJual)}\n• Profit : ${formatRupiah(o.profit)}`;
             window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
         }
         function shareScheduleToWA(id) {
