@@ -3859,24 +3859,116 @@
         }
 
         function exportInvoiceToPDF() {
+            const printSheet = document.getElementById('invoice-print-sheet');
+            if (!printSheet) return;
+
             const rawNomor = (document.getElementById('pdf-inv-nomor')?.textContent || 'INVOICE').trim();
             const rawCustomer = (document.getElementById('pdf-inv-customer')?.textContent || 'Customer').trim();
             const sanitizeFilename = (str) => str.replace(/[\/\\:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim();
             const pdfFilename = `${sanitizeFilename(rawNomor)} - ${sanitizeFilename(rawCustomer)}`;
             const originalTitle = document.title;
-            let restored = false;
 
-            const restoreTitle = () => {
+            // Hapus iframe cetak lama jika masih ada
+            const oldFrame = document.getElementById('isolated-invoice-print-frame');
+            if (oldFrame) oldFrame.remove();
+
+            // Buat iframe terisolasi khusus cetak 1 halaman A4 bersih
+            const printFrame = document.createElement('iframe');
+            printFrame.id = 'isolated-invoice-print-frame';
+            printFrame.style.position = 'fixed';
+            printFrame.style.right = '0';
+            printFrame.style.bottom = '0';
+            printFrame.style.width = '210mm';
+            printFrame.style.height = '297mm';
+            printFrame.style.border = '0';
+            printFrame.style.opacity = '0';
+            printFrame.style.pointerEvents = 'none';
+            printFrame.style.zIndex = '-1';
+            document.body.appendChild(printFrame);
+
+            const sheetClone = printSheet.cloneNode(true);
+            sheetClone.removeAttribute('id');
+            sheetClone.className = 'w-full bg-white text-slate-900 space-y-4 text-[11px]';
+
+            const frameDoc = printFrame.contentWindow.document;
+            frameDoc.open();
+            frameDoc.write(`<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>${pdfFilename}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"><\/script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    }
+                }
+            }
+        };
+    <\/script>
+    <style>
+        @page { size: A4 portrait; margin: 10mm; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: #ffffff;
+            color: #0f172a;
+            font-family: "Plus Jakarta Sans", sans-serif;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+        .invoice-page-wrap {
+            width: 100%;
+            max-width: 190mm;
+            margin: 0 auto;
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+    </style>
+</head>
+<body class="bg-white text-slate-900 antialiased">
+    <div class="invoice-page-wrap">${sheetClone.outerHTML}</div>
+</body>
+</html>`);
+            frameDoc.close();
+
+            let restored = false;
+            const cleanupPrint = () => {
                 if (restored) return;
                 restored = true;
-                document.title = originalTitle || 'HOME SECURE - Indonesia';
-                window.removeEventListener('afterprint', restoreTitle);
+                document.title = originalTitle || 'HOME SECURE - Web App Indonesia';
+                window.removeEventListener('afterprint', cleanupPrint);
+                setTimeout(() => {
+                    if (printFrame && printFrame.parentNode) printFrame.remove();
+                }, 400);
             };
 
             document.title = pdfFilename;
-            window.addEventListener('afterprint', restoreTitle);
-            window.print();
-            setTimeout(restoreTitle, 1500);
+            window.addEventListener('afterprint', cleanupPrint);
+
+            const triggerFramePrint = () => {
+                try {
+                    printFrame.contentDocument.title = pdfFilename;
+                    printFrame.contentWindow.focus();
+                    printFrame.contentWindow.onafterprint = cleanupPrint;
+                    printFrame.contentWindow.print();
+                } catch (err) {
+                    window.print();
+                }
+                setTimeout(cleanupPrint, 3000);
+            };
+
+            // Tunggu Tailwind & font di dalam iframe selesai diproses sebelum mencetak
+            printFrame.onload = () => {
+                setTimeout(triggerFramePrint, 450);
+            };
         }
 
         // ==================== GRAFIK, REKAP, JADWAL, PRODUK, CRM & BACKUP ====================
