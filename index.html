@@ -10,7 +10,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='50%25' stop-color='%232563eb'/%3E%3Cstop offset='100%25' stop-color='%231e3a8a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Cpath d='M256 96L112 160v112c0 98 61.4 189.6 144 216 82.6-26.4 144-118 144-216V160L256 96zm-24 252l-68-68 28-28 40 40 92-92 28 28-120 120z' fill='%23ffffff'/%3E%3C/svg%3E">
     <link id="pwa-manifest-link" rel="manifest" href="">
-    <title>HOME SECURE - Indonesia</title>
+    <title>HOME SECURE - Web App Indonesia</title>
 
     <!-- Google Fonts: Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -167,32 +167,86 @@
         .pb-safe { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
         @page { size: A4 portrait; margin: 10mm; }
         @media print {
-            html, body { background: #ffffff !important; height: auto !important; overflow: visible !important; }
-            body * { visibility: hidden !important; }
-            #invoice-preview-modal, #invoice-preview-modal > div, #invoice-print-sheet, #invoice-print-sheet * { visibility: visible !important; }
-            #invoice-preview-modal {
-                position: static !important;
-                display: block !important;
-                max-height: none !important;
-                overflow: visible !important;
+            html, body {
                 background: #ffffff !important;
+                height: auto !important;
+                min-height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
             }
-            #invoice-print-sheet {
+            body > * {
+                display: none !important;
+            }
+            body > #invoice-preview-modal {
+                display: block !important;
                 position: static !important;
+                inset: auto !important;
                 width: 100% !important;
-                max-width: 100% !important;
+                height: auto !important;
                 max-height: none !important;
                 overflow: visible !important;
                 background: #ffffff !important;
                 padding: 0 !important;
+                margin: 0 !important;
+            }
+            #invoice-preview-modal > div:not(#invoice-print-sheet) {
+                display: block !important;
+                position: static !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                height: auto !important;
+                max-height: none !important;
+                overflow: visible !important;
+                background: #ffffff !important;
                 box-shadow: none !important;
                 border: none !important;
-                font-size: 10px !important;
-                line-height: 1.35 !important;
+                border-radius: 0 !important;
+                transform: none !important;
+                animation: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
             }
-            #invoice-print-sheet > div { margin-top: 8px !important; margin-bottom: 8px !important; }
-            #invoice-print-sheet td, #invoice-print-sheet th { padding-top: 4px !important; padding-bottom: 4px !important; }
-            .no-print { display: none !important; }
+            #invoice-preview-modal .no-print,
+            .no-print {
+                display: none !important;
+            }
+            #invoice-print-sheet {
+                display: block !important;
+                position: static !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                height: auto !important;
+                max-height: none !important;
+                overflow: visible !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                background: #ffffff !important;
+                color: #0f172a !important;
+                box-shadow: none !important;
+                border: none !important;
+                font-size: 11px !important;
+                line-height: 1.4 !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            #invoice-print-sheet > div {
+                margin-top: 10px !important;
+                margin-bottom: 10px !important;
+            }
+            #invoice-print-sheet > div:last-child {
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+            #invoice-print-sheet td,
+            #invoice-print-sheet th {
+                padding-top: 5px !important;
+                padding-bottom: 5px !important;
+            }
         }
     </style>
 </head>
@@ -3805,7 +3859,24 @@
         }
 
         function exportInvoiceToPDF() {
+            const rawNomor = (document.getElementById('pdf-inv-nomor')?.textContent || 'INVOICE').trim();
+            const rawCustomer = (document.getElementById('pdf-inv-customer')?.textContent || 'Customer').trim();
+            const sanitizeFilename = (str) => str.replace(/[\/\\:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim();
+            const pdfFilename = `${sanitizeFilename(rawNomor)} - ${sanitizeFilename(rawCustomer)}`;
+            const originalTitle = document.title;
+            let restored = false;
+
+            const restoreTitle = () => {
+                if (restored) return;
+                restored = true;
+                document.title = originalTitle || 'HOME SECURE - Indonesia';
+                window.removeEventListener('afterprint', restoreTitle);
+            };
+
+            document.title = pdfFilename;
+            window.addEventListener('afterprint', restoreTitle);
             window.print();
+            setTimeout(restoreTitle, 1500);
         }
 
         // ==================== GRAFIK, REKAP, JADWAL, PRODUK, CRM & BACKUP ====================
